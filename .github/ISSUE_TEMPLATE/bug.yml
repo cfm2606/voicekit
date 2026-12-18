@@ -1,0 +1,16 @@
+name: Bug report
+description: Report unexpected behavior with a synthetic example.
+body:
+  - type: markdown
+    attributes:
+      value: Never post secrets, private transcripts or customer information. Report security issues privately per SECURITY.md.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Version, environment and minimal reproduction
+      description: Include voicekit version, OS, provider, command and sanitized YAML.
+    validations: {required: true}
+  - type: textarea
+    id: results
+    attributes: {label: Expected and observed behavior}
+    validations: {required: true}

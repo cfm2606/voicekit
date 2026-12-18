@@ -44,10 +44,11 @@ let suite, ids, selected, focusId, focusEnv, attempt = 1, busy = false, failedOn
 const historyList = [];
 let results = [];
 const environments = () => [...$("targets").querySelectorAll(":checked")].map(el => el.value);
-const hosted = () => environments().filter(env => suite.environments[env].provider === "elevenlabs");
+const hosted = () => environments().filter(env => suite.environments[env].provider !== "replay");
 const runs = (id, env) => results.filter(r => r.scenario === id && r.environment === env);
 const passed = items => items.filter(r => r.status === "passed").length;
-const visibleIds = () => ids.filter(id => !failedOnly || results.some(r => r.scenario === id && r.status !== "passed"));
+const visibleIds = () => ids.filter(id => (!$("tag").value || suite.scenarios[id].tags.includes($("tag").value))
+  && (!failedOnly || results.some(r => r.scenario === id && r.status !== "passed")));
 const activeIds = () => visibleIds().filter(id => selected.has(id));
 function notice(message, error = false) {
   $("notice").className = error ? "error" : "";
@@ -63,9 +64,10 @@ function updateControls() {
   $("targets").disabled = busy;
   $("history").disabled = busy;
   $("failures").disabled = busy;
+  $("tag").disabled = busy;
   if (!busy) {
-    if (live && !suite.live) notice("Restart with voicekit serve --live to enable ElevenLabs runs.", true);
-    else if (live) notice("ElevenLabs is enabled. Use synthetic data and an isolated test agent. Charges may apply.");
+    if (live && !suite.live) notice("Restart with voicekit serve --live to enable network requests.", true);
+    else if (live) notice("Use synthetic data and isolated test agents. Provider charges and tool effects are possible.");
     else notice("Offline replay. Checks run against saved transcripts, not a live agent or application.");
   }
 }
@@ -137,7 +139,11 @@ function inspect() {
   const scenario = suite.scenarios[focusId];
   const items = runs(focusId, focusEnv);
   const result = items.find(r => r.attempt === attempt);
-  pane.replaceChildren(node("h2", scenario.name), node("p", scenario.description));
+  const heading = node("div", null, "bar");
+  const edit = button("Edit scenario", () => editScenario(focusId));
+  edit.id = "edit";
+  heading.append(node("h2", scenario.name), edit);
+  pane.replaceChildren(heading, node("p", scenario.description));
   if (!result) {
     pane.append(node("h3", scenario.caller ? "Caller messages" : "Caller behavior"));
     for (const text of scenario.caller || [scenario.behavior]) pane.append(node("p", text));
@@ -169,6 +175,13 @@ function inspect() {
     tabs.append(choices);
   }
   pane.append(tabs);
+  const baseline = environments()[0];
+  const comparison = runs(focusId, baseline);
+  if (comparison.length && passed(items)/items.length < passed(comparison)/comparison.length)
+    pane.append(node("p", `Regression compared with ${baseline}`, "regression"));
+  if (!result.transcript?.length && !result.error) pane.append(node("p", "Summary only. Conversation data is not saved."));
+  for (const [metric, value] of Object.entries(result.metrics || {}))
+    pane.append(node("p", `${metric.replaceAll("_", " ")}: ${Number(value.toFixed(3))}`));
   if (result.error) pane.append(node("p", result.error, "failed"));
   pane.append(node("h3", `Checks · ${result.mode}`));
   for (const check of result.checks) {
@@ -177,8 +190,8 @@ function inspect() {
     pane.append(row);
   }
   if (result.reason) pane.append(node("p", result.reason));
-  if (result.transcript.length) pane.append(node("h3", "Conversation"));
-  for (const line of result.transcript) {
+  if (result.transcript?.length) pane.append(node("h3", "Conversation"));
+  for (const line of result.transcript || []) {
     const row = node("div", null, `line ${line.role}`);
     row.append(node("b", {agent:"Agent", caller:"Caller", tool:"Tool"}[line.role]));
     row.append(line.role === "tool" ? node("code", `${line.text}(${JSON.stringify(line.arguments)})`) : node("span", line.text));
@@ -188,6 +201,7 @@ function inspect() {
 
 function showBatch(index) {
   const batch = historyList[index];
+  $("tag").value = "";
   selected = new Set(batch.selection.scenarios);
   for (const box of $("targets").querySelectorAll("input")) box.checked = batch.selection.environments.includes(box.value);
   $("repeat").value = batch.selection.repetitions;
@@ -197,7 +211,16 @@ function showBatch(index) {
   const first = results.find(r => r.status !== "passed") || results[0];
   focus(first.scenario, first.environment);
 }
-$("history").onchange = event => showBatch(Number(event.target.value));
+function historyMenu() {
+  $("history").replaceChildren(new Option("Recent runs", ""), ...historyList.map((b, i) =>
+    new Option(`${new Date(b.time).toLocaleString()} · ${passed(b.results)}/${b.results.length} passed`, i)));
+  $("history").hidden = !historyList.length;
+}
+$("history").onchange = event => { if (event.target.value !== "") showBatch(Number(event.target.value)); };
+$("tag").onchange = () => {
+  failedOnly = false;
+  focus(visibleIds()[0], focusEnv);
+};
 $("controls").onsubmit = async event => {
   event.preventDefault();
   if (busy) return;
@@ -205,17 +228,15 @@ $("controls").onsubmit = async event => {
     live: hosted().length > 0};
   const count = selection.scenarios.length * hosted().length * selection.repetitions;
   const routes = hosted().flatMap(env => suite.environments[env].routes);
-  if (count && !confirm(`Start ${count} billable ElevenLabs test(s)? Synthetic inputs and configured prompts will be sent to ElevenLabs. Simulations create temporary tests.${routes.length ? ` Local requests enabled for: ${routes.join(", ")}.` : ""}`)) return;
+  if (count && !confirm(`Start ${count} live test(s) on ${hosted().join(", ")}? Prompts, inputs, recordings and tool results may be sent to the configured agents. Charges may apply. ElevenLabs simulations create temporary tests.${routes.length ? ` Local requests enabled for: ${routes.join(", ")}.` : ""}`)) return;
   busy = true;
   render();
   notice(`Running ${selection.scenarios.length * selection.environments.length * selection.repetitions} attempts. Keep this tab open.`);
   try {
     const batch = await (await post("/api/runs", selection)).json();
-    historyList.unshift({selection, results: batch, time: new Date().toLocaleTimeString()});
-    historyList.length = Math.min(historyList.length, 10);
-    $("history").replaceChildren(...historyList.map((b, i) =>
-      new Option(`${b.time} · ${passed(b.results)}/${b.results.length} passed`, i)));
-    $("history").hidden = false;
+    historyList.unshift({selection, results: batch, time: new Date().toISOString()});
+    historyList.length = Math.min(historyList.length, 50);
+    historyMenu();
     busy = false;
     showBatch(0);
   } catch (error) {
@@ -227,15 +248,38 @@ $("controls").onsubmit = async event => {
 $("failures").onclick = () => {
   failedOnly = !failedOnly;
   if (failedOnly) {
+    $("tag").value = "";
     const first = results.find(r => r.status !== "passed");
     focus(first.scenario, first.environment);
   } else render();
 };
-$("download").onclick = () => {
-  const runs = results.map(({transcript, reason, ...rest}) => rest);
-  save("voicekit-report.json", new Blob([JSON.stringify({version: 2, runs}, null, 2)], {type: "application/json"}));
+$("download").onchange = async event => {
+  const fmt = event.target.value;
+  if (!fmt) return;
+  event.target.value = "";
+  try {
+    const response = await post(`/api/report/${fmt}`, results);
+    save(`voicekit-report.${fmt === "junit" ? "xml" : fmt}`, await response.blob());
+  } catch (error) { notice(error.message, true); }
 };
-$("new").onclick = () => $("editor").showModal();
+let editing;
+function editScenario(id) {
+  editing = id;
+  const draft = id ? suite.scenarios[id] : {};
+  $("editorTitle").textContent = id ? "Edit scenario" : "New scenario";
+  $("name").value = draft.name || "";
+  $("kind").value = draft.caller ? "messages" : "simulation";
+  $("kind").onchange();
+  $("tags").value = (draft.tags || []).join(", ");
+  $("caller").value = draft.caller?.join("\n") || draft.behavior || "";
+  $("expect").value = (draft.caller ? draft.expect.reply_contains : draft.expectations || []).join("\n");
+  $("called").value = (draft.expect?.called || []).join(", ");
+  $("forbidden").value = (draft.expect?.not_called || []).join(", ");
+  $("mocks").value = JSON.stringify(Object.fromEntries(Object.entries(draft.tools || {}).map(([k,v])=>[k,v.response])),null,2);
+  $("draftError").textContent = "";
+  $("editor").showModal();
+}
+$("new").onclick = () => editScenario(null);
 $("close").onclick = () => $("editor").close();
 $("kind").onchange = () => {
   const scripted = $("kind").value === "messages";
@@ -245,7 +289,14 @@ $("kind").onchange = () => {
 $("draft").onsubmit = async event => {
   event.preventDefault();
   const list = (id, separator = "\n") => $(id).value.split(separator).map(s => s.trim()).filter(Boolean);
-  const draft = {name: $("name").value, expect: {called: list("called", ","), not_called: list("forbidden", ",")}};
+  const draft = editing ? structuredClone(suite.scenarios[editing]) : {expect:{}};
+  draft.name = $("name").value;
+  draft.tags = list("tags", ",");
+  draft.expect.called = list("called", ",");
+  draft.expect.not_called = list("forbidden", ",");
+  delete draft.caller;
+  delete draft.behavior;
+  delete draft.expectations;
   if ($("kind").value === "messages") {
     draft.caller = list("caller");
     draft.expect.reply_contains = list("expect");
@@ -254,17 +305,58 @@ $("draft").onsubmit = async event => {
     draft.expectations = list("expect");
   }
   try {
+    draft.tools = Object.fromEntries(Object.entries(JSON.parse($("mocks").value || "{}")).map(([k,response])=>[k,{response}]));
     const response = await post("/api/export", draft);
-    save("scenario.yaml", await response.blob());
+    save(editing ? editing.split("/").pop()+".yaml" : "scenario.yaml", await response.blob());
     $("draftError").textContent = "";
     $("editor").close();
   } catch (error) { $("draftError").textContent = error.message; }
+};
+const templates = {
+  replay:{file:"transcripts/local.yaml"}, elevenlabs:{environment:"development"},
+  openai:{model:"gpt-4.1-mini"}, http:{endpoint:"http://127.0.0.1:5000/chat"}
+};
+$("provider").onchange = () => {
+  $("options").value = JSON.stringify(templates[$("provider").value],null,2);
+};
+$("profile").onchange = () => {
+  const name = $("profile").value;
+  $("envName").value = name;
+  const {provider,...settings} = suite.config.environments[name] || {provider:"replay",...templates.replay};
+  $("provider").value = provider;
+  $("options").value = JSON.stringify(settings,null,2);
+};
+$("manage").onclick = () => {
+  $("profile").replaceChildren(...Object.keys(suite.environments).map(name=>new Option(name,name)),new Option("New environment",""));
+  $("profile").onchange();
+  $("profileError").textContent = "";
+  $("settings").showModal();
+};
+$("dismiss").onclick = () => $("settings").close();
+$("profiles").onsubmit = async event => {
+  event.preventDefault();
+  const draft = structuredClone(suite.config);
+  const name = $("envName").value.trim();
+  try {
+    if ($("profile").value !== name) {
+      if (Object.hasOwn(draft.environments,name)) throw new Error("That environment already exists.");
+      delete draft.environments[$("profile").value];
+    }
+    draft.environments[name] = {...JSON.parse($("options").value),provider:$("provider").value};
+    const response = await post("/api/config", draft);
+    save("voicekit.yaml",await response.blob());
+    $("settings").close();
+  } catch (error) { $("profileError").textContent = error.message; }
 };
 async function init() {
   suite = await (await fetch("/api/suite")).json();
   $("suite").textContent = suite.name;
   $("repeat").value = suite.repetitions;
   ids = Object.keys(suite.scenarios);
+  for (const tag of new Set(Object.values(suite.scenarios).flatMap(s=>s.tags))) $("tag").add(new Option(tag,tag));
+  historyList.push(...suite.history.filter(batch => batch.selection.scenarios.every(id=>ids.includes(id))
+    && batch.selection.environments.every(env=>Object.hasOwn(suite.environments,env))));
+  historyMenu();
   selected = new Set(ids);
   for (const [name, target] of Object.entries(suite.environments)) {
     const box = checkbox(name, target.provider === "replay", () => {
@@ -275,7 +367,7 @@ async function init() {
     });
     box.value = name;
     const label = node("label");
-    label.append(box, name, node("small", target.provider === "replay" ? "Replay" : "ElevenLabs"));
+    label.append(box, name, node("small", {replay:"Replay",http:"Local HTTP",elevenlabs:"ElevenLabs",openai:"OpenAI"}[target.provider]));
     $("targets").append(label);
   }
   focus(ids[0], environments()[0]);

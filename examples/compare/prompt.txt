@@ -1,0 +1,1 @@
+Always use lookup to check the reference. Give the caller the returned status.

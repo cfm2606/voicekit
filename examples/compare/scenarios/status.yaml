@@ -1,0 +1,14 @@
+version: 1
+name: Request status
+tags: [regression]
+caller: ["What is the status of request TEST-42?"]
+parameters:
+  lookup:
+    type: object
+    properties:
+      reference: {type: string}
+    required: [reference]
+expect:
+  arguments:
+    lookup: {reference: TEST-42}
+  reply_contains: [open]

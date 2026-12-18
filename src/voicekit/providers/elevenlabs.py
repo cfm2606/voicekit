@@ -6,18 +6,16 @@ import os
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
-from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 
 from ..models import Agent, Caller, End, Event, Name, ToolCall
-from ..runner import HostedAgent, ReplayError, Session
+from ..runner import ReplayError, Session
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,256}$")]
 BASE = "https://api.elevenlabs.io/v1/convai/"
-_provider_io = ContextVar("elevenlabs_io", default=False)
 
 
 class ElevenLabsError(ReplayError):
@@ -39,7 +37,7 @@ class _Settings(BaseModel):
     max_tool_calls: int = Field(default=16, ge=0, le=100)
 
     def payload(self) -> dict:
-        agent = {"type": "persisted", "agent_id": self.agent_id}
+        agent: dict[str, Any] = {"type": "persisted", "agent_id": self.agent_id}
         if self.branch_id:
             agent["branch_id"] = self.branch_id
         overrides = self.model_dump(include={"prompt", "llm", "language", "tool_ids"}, exclude_none=True)
@@ -74,8 +72,8 @@ class _Turn(BaseModel):
     error: dict | None = None
 
 
-class ElevenLabs(HostedAgent):
-    """A reusable profile. No network requests until test_agent or an explicit live run."""
+class ElevenLabs:
+    """Open a hosted text conversation only after explicit approval."""
 
     def __init__(
         self,
@@ -120,10 +118,7 @@ class ElevenLabs(HostedAgent):
             raise ElevenLabsError("Set ELEVENLABS_TEST_API_KEY for a dedicated test workspace")
         if not key.isascii() or not key.isprintable() or key != key.strip():
             raise ElevenLabsError("Invalid ElevenLabs test key format")
-        try:
-            import httpx
-        except ImportError:
-            raise ElevenLabsError("Install the voicekit[elevenlabs] extra") from None
+        import httpx
 
         with httpx.Client(
             base_url=BASE, headers={"xi-api-key": key}, trust_env=False, follow_redirects=False
@@ -154,11 +149,7 @@ class _Conversation:
         if remaining <= 0:
             raise ElevenLabsError("ElevenLabs conversation timed out")
         try:
-            token = _provider_io.set(True)
-            try:
-                response = self.client.request(method, path, timeout=remaining, **kwargs)
-            finally:
-                _provider_io.reset(token)
+            response = self.client.request(method, path, timeout=remaining, **kwargs)
             if not response.is_success:
                 raise ElevenLabsError(f"ElevenLabs returned HTTP {response.status_code} for {path.split('/')[0]}")
             if time.monotonic() > self.deadline:
@@ -243,7 +234,7 @@ class _Conversation:
         calls = 0
         for index, text in enumerate(self.messages):
             yield Caller(type="caller", index=index)
-            inputs = [{"type": "user_message", "content": [{"type": "text", "text": text}]}]
+            inputs: list[dict] = [{"type": "user_message", "content": [{"type": "text", "text": text}]}]
             seen_outputs = set()
             while True:
                 turn = self._request("POST", f"conversations/{self.id}/messages", _Turn, json={"input": inputs})

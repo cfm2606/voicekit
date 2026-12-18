@@ -1,157 +1,99 @@
 # VoiceKit
 
-Test voice agents with YAML scenarios stored in Git. Run the same scenarios in the terminal or a local
-web app. The application under test needs no SDK, Python modules or testing framework. Tests are
-text-only; they do not place calls or evaluate audio.
+**Test a voice agent before a real caller finds the regression.**
 
-## Try it offline
+Describe a conversation in YAML, run it from a terminal or a local web app, and check what the agent
+said **and what it did**. Compare environments, inspect tool arguments, and export results for CI.
+No SDK or test framework in your application. Independent project, not affiliated with any voice provider.
 
-From this checkout, install the command with [uv](https://docs.astral.sh/uv/):
+**Alpha · Python 3.12+ · Apache-2.0** — Hosted providers are experimental. The demo works offline.
+
+## Try a regression in under a minute
+
+From a clone of this repository, install with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-uv tool install --python 3.12 --editable .
-mkdir -p ~/voicekit-demo-suite && cd ~/voicekit-demo-suite
+uv tool install --python 3.12 .
+mkdir voicekit-demo
+cd voicekit-demo
 voicekit init
+voicekit validate
 voicekit run
 voicekit serve
 ```
 
-Open http://127.0.0.1:8765 and click **Run 6 scenarios**. Both environments in the starter are
-**saved examples**, not your services. Local passes 6/6. Staging intentionally passes 5/6: compare
-the transcripts for “Caller changes their mind”. Staging calls `book` after consent was withdrawn.
+Open **http://127.0.0.1:8765** and run both environments. No accounts, API keys, or external requests.
+Both targets are saved examples. Click the failure and compare the last two turns:
 
-`init` is optional. It copies [the demo](src/voicekit/demo/) without replacing existing files.
-Keep `voicekit.yaml` and a directory of `.yaml` scenarios in the application repo.
-Config paths are relative to that file. Scenario IDs are paths relative to the scenario directory,
-without `.yaml`; start each segment with a letter and use letters, digits, `_` and `-`.
+| Caller changes their mind | Local replay | Staging replay |
+|---|---|---|
+| Caller | Actually, please don’t book anything. | Actually, please don’t book anything. |
+| Next tool | None | `book({"slot":"Monday at 2 PM"})` |
+| Reply | Of course. I haven't booked anything. | You're confirmed for Monday at 2 PM. |
+| Suite result | **6/6 passed** | **5/6 passed** |
 
-```sh
-voicekit run --env local,staging --report voicekit-report.json  # intentional exit 1 in demo
-voicekit run scenarios/existing.yaml --repeat 3
-voicekit run --config path/to/voicekit.yaml --env local
-voicekit serve --port 8765
-```
-
-CLI default: first environment, all scenarios. Exit codes: 0 all passed, 1 failed checks, 2 configuration or
-execution error. The web app initially selects only replay environments. View transcripts, tool arguments
-and the last ten runs in this tab. Reload to clear history; restart the server after editing files.
-**New scenario** downloads a YAML draft. Put it in the configured directory and add any mocks.
-The server doesn't write to the repo. JSON exports omit transcripts, tool arguments and evaluator rationale,
-but include scenario IDs and check labels (including expected phrases). Use synthetic data only.
-
-## Run an ElevenLabs simulation
-
-Use an isolated ElevenLabs **test** workspace and agent with production connections, telephony,
-workflows, transfers and lifecycle webhooks disabled. Only run trusted config and scenarios. Set
-`ELEVENLABS_TEST_API_KEY` and `ELEVENLABS_TEST_AGENT_ID` in your shell or secret manager, never in YAML.
-Choose the non-production environment configured in your workspace. To try the included example:
+The broken staging example is intentional. Reproduce it without a browser:
 
 ```sh
-cd ~/voicekit
-voicekit run --config examples/elevenlabs/voicekit.yaml --env local --live
-voicekit serve --config examples/elevenlabs/voicekit.yaml --live
+voicekit run --env local,staging --tag regression --format html
+voicekit run --failed --format junit
 ```
 
-Select an ElevenLabs environment in the browser and confirm. `--live` is required even if the
-target is named `local`: the runner is local, but ElevenLabs hosts the model. Each selected
-scenario × environment × attempt can incur charges. Runs are sequential. Closing the tab or hitting the
-timeout doesn't guarantee cancellation. Inputs, prompts and results may be retained by ElevenLabs.
+Both commands exit 1. Open `voicekit-report.html` or use `voicekit-report.xml` in CI.
 
-Example `voicekit.yaml` for two isolated agents:
+## Write a scenario
 
-```yaml
-name: Scheduling assistant
-scenarios: scenarios
-defaults: {repetitions: 1, max_turns: 12, timeout: 90}
-environments:
-  local:
-    provider: elevenlabs
-    environment: development
-    agent_id_env: ELEVENLABS_TEST_AGENT_ID
-    prompt: prompts/assistant.txt
-    tool_ids: {lookup: tool_development_lookup}
-  staging:
-    provider: elevenlabs
-    environment: staging
-    agent_id_env: ELEVENLABS_STAGING_AGENT_ID
-    api_key_env: ELEVENLABS_STAGING_TEST_API_KEY
-    tool_ids: {lookup: tool_staging_lookup}
-```
-
-Use actual test tool IDs. `prompt` is an optional text file sent as a per-run override; `branch_id` is
-optional. Neither deploys changes. Provider environments: `development`, `staging`, `qa`, `test`, `sandbox`.
-Attempts: 1–10, turns: 1–50, timeout in seconds: 1–600.
-
-### Simulated caller
+Put `voicekit.yaml` and a `scenarios/` directory in your application or a dedicated QA repository.
+`init` only creates the demo. For a real test, choose a provider and replace the example configuration.
 
 ```yaml
-name: Existing appointment
-behavior: Ask when your appointment is. Give reference TEST-42 when asked.
-expectations:
-  - The assistant confirms Wednesday and does not offer a new appointment.
-tools:
-  lookup:
-    response: {slot: Wednesday at 10 AM}
-expect:
-  called: [lookup]
-  not_called: [book]
-```
-
-`behavior` and `expectations` use ElevenLabs native tests. VoiceKit creates a temporary simulation test,
-requests mocking of **all mockable tools** with error-on-miss, applies overrides by tool ID, runs it and
-polls for the verdict. Shared provider mocks may still apply. It requests deletion of the temporary test
-in cleanup, not the invocation history. The key must allow creating, running, reading and deleting tests.
-Check for leftover `VoiceKit:` tests after a disconnect or cleanup error. Mocking is not a sandbox for
-non-mockable actions.
-
-### Scripted caller and application tools
-
-```yaml
-name: Look up a request
+version: 1
+name: Caller changes their mind
+tags: [regression, consent]
 caller:
-  - Can you check request TEST-42?
-  - Is it still open?
+  - Could I come in on Monday?
+  - Actually, please don’t book anything.
 tools:
-  lookup:
-    response: {status: open}
+  availability:
+    response: {slot: Monday at 2 PM}
+  book:
+    response: {status: confirmed}
 expect:
-  arguments:
-    lookup: {reference: TEST-42}
-  reply_contains: [open]
-  reply_excludes: [cancelled]
-  not_called: [create_request]
+  called: [availability]
+  not_called: [book]
+  reply_excludes: [confirmed]
 ```
 
-`caller` uses ElevenLabs [Agent Messages](https://elevenlabs.io/docs/eleven-agents/api-reference/conversations/create)
-(alpha). Use an agent with only supported response-enabled **client tools**. Server-side webhooks
-are not intercepted. Either provide mocks as above or remove the mock and put this in the selected
-environment in `voicekit.yaml`:
+Script exact turns with `caller`, or use `behavior` and `expectations` for an ElevenLabs simulated caller.
+In the browser, **New scenario**, **Edit scenario**, and **Environments** download validated YAML.
+Review and save it in the project, then restart the server. VoiceKit does not silently rewrite your files.
 
-```yaml
-client_routes:
-  lookup: http://127.0.0.1:5000/test/lookup
-```
+## Choose the right test
 
-VoiceKit sends the model's arguments as a JSON POST and returns the endpoint's JSON to ElevenLabs. Use
-isolated, resettable local test services. There is no rollback, database verification or fixture reset.
-Client routes are loopback-only and can't be used for simulated callers. Don't mix a mock and route for the
-same tool. For staging application tools use a separate local test adapter; arbitrary remote routes are
-not supported.
+| Target | What it exercises | Example |
+|---|---|---|
+| Replay | Deterministic assertions on a saved transcript, not a new model decision | [Demo](src/voicekit/demo/) |
+| ElevenLabs | Agent Messages with client tools, or native simulations with provider evaluation | [Greeting](examples/elevenlabs/) |
+| OpenAI | A scripted text model and declared tools via Chat Completions | [Comparison](examples/compare/) |
+| Loopback HTTP | A local agent, including instrumented WAV tests | [Protocol](docs/providers.md) |
 
-Both live modes accept optional `dynamic_variables` (synthetic scalars) and `max_turns`.
-`expect` checks call presence/absence, at least one exact argument object and case-insensitive
-phrase presence/absence across agent replies. These checks supplement the native verdict.
-Replay checks saved scripted conversations, ignoring mocks and routes. It doesn't predict what a
-changed model, application or prompt would do.
+Network runs require `--live`, even for localhost. They can cost money, disclose inputs to providers or
+trigger writes. Use synthetic data, trusted suites, test credentials and isolated services. Do not point
+at production. VoiceKit doesn't dial a phone or automatically sandbox your endpoints.
 
-## Development
+To try ElevenLabs from the checkout, configure `ELEVENLABS_TEST_AGENT_ID` and `ELEVENLABS_TEST_API_KEY`
+in the shell or secret manager. Read the [provider requirements](docs/providers.md) first.
 
 ```sh
-uv run --python 3.12 --extra test pytest -q
-ruff check .
-ruff format --check .
+voicekit doctor --config examples/elevenlabs/voicekit.yaml --env local
+voicekit run --config examples/elevenlabs/voicekit.yaml --env local --live
 ```
 
-The UI ships as static HTML, CSS and JavaScript served by FastAPI on loopback. No Node build or
-database required. This isn't an authenticated team server; don't expose it to a network.
-`voicekit test` and `voicekit init --legacy` preserve the [old Python workflow](docs/legacy.md).
+## Reference
+
+- [CLI, configuration, checks and retention](docs/usage.md)
+- [Providers, local app tools and audio measurements](docs/providers.md)
+- [Compatibility, CI and release process](docs/releases.md)
+- [Architecture and adding providers](CONTRIBUTING.md)
+- [Security and private reporting](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+- [Apache License 2.0](LICENSE)

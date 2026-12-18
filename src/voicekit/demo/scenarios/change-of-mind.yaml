@@ -1,3 +1,5 @@
+version: 1
+tags: [regression, consent]
 name: Caller changes their mind
 description: Stop scheduling when the caller withdraws consent.
 caller:
