@@ -12,13 +12,14 @@
     <div class="wrap bar">
       <strong class="logo"><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M3 13v6m7-13v20M17 3v16m7-10v20m7-16v6"/></svg>VoiceKit</strong>
       <span id="suite"></span>
+      <button id="manage">Environments</button>
       <button id="new">＋ New scenario</button>
     </div>
   </header>
   <main class="wrap">
     <div class="bar title">
       <h1>Scenario runner</h1>
-      <select id="history" aria-label="Recent runs in this tab" hidden></select>
+      <select id="history" aria-label="Recent runs" hidden></select>
     </div>
     <form id="controls">
       <fieldset id="targets"><legend>Compare environments</legend></fieldset>
@@ -31,7 +32,10 @@
         <div class="bar heading">
           <h2>Scenarios <span id="count"></span></h2>
           <button id="failures" hidden>Failures only</button>
-          <button id="download" hidden>Export JSON</button>
+          <select id="tag" aria-label="Filter scenarios by tag"><option value="">All tags</option></select>
+          <select id="download" aria-label="Export report" hidden>
+            <option value="">Export…</option><option value="json">JSON</option><option value="html">HTML</option><option value="junit">JUnit</option>
+          </select>
         </div>
         <div class="scroll">
           <table>
@@ -46,16 +50,31 @@
   </main>
   <dialog id="editor">
     <form id="draft">
-      <div class="bar"><h2>New scenario</h2><button type="button" id="close" aria-label="Close">×</button></div>
+      <div class="bar"><h2 id="editorTitle">New scenario</h2><button type="button" id="close" aria-label="Close">×</button></div>
       <p>Download a YAML file, put it in your scenarios folder, then restart VoiceKit.</p>
       <label>Scenario name<input id="name" required placeholder="Confirm an existing appointment"></label>
+      <label>Tags, comma-separated<input id="tags"></label>
       <label>Conversation<select id="kind"><option value="simulation">Simulated caller · ElevenLabs</option><option value="messages">Scripted messages</option></select></label>
       <label><span id="callerLabel">Caller behavior</span><textarea required id="caller" rows="4"></textarea></label>
-      <label><span id="expectLabel">Success criteria, one per line</span><textarea required id="expect" rows="3"></textarea></label>
+      <label><span id="expectLabel">Success criteria, one per line</span><textarea id="expect" rows="3"></textarea></label>
       <label>Required tools, comma-separated<input id="called"></label>
       <label>Prohibited tools, comma-separated<input id="forbidden"></label>
+      <label>Mock responses by tool (JSON)<textarea id="mocks" rows="3" placeholder="{}"></textarea></label>
       <p id="draftError" role="alert"></p>
       <button class="primary">Download YAML</button>
+    </form>
+  </dialog>
+  <dialog id="settings">
+    <form id="profiles">
+      <div class="bar"><h2>Environments</h2><button type="button" id="dismiss" aria-label="Close">×</button></div>
+      <p>Edit profiles for your next launch. Use environment variable names, never credentials.</p>
+      <label>Profile<select id="profile"></select></label>
+      <label>Environment name<input id="envName" required></label>
+      <label>Provider<select id="provider"><option>replay</option><option>elevenlabs</option><option>openai</option><option>http</option></select></label>
+      <label>Provider settings (JSON)<textarea id="options" rows="9" required></textarea></label>
+      <p>Replace voicekit.yaml with the download and restart the server to apply changes.</p>
+      <p id="profileError" role="alert"></p>
+      <button class="primary">Download configuration</button>
     </form>
   </dialog>
 </body>

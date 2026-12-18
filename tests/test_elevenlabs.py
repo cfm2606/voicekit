@@ -1,23 +1,34 @@
 """Exercise the production HTTP client without a credential or network."""
 
 import json
-import os
-import shutil
-import subprocess
-import sys
-from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx
 import pytest
 
-from voicekit import Observation, test_agent
-from voicekit.cli import main
 from voicekit.providers import ElevenLabs, ElevenLabsError
-from voicekit.runner import ReplayError
+from voicekit.runner import ReplayError, Session, play
 
 AGENT_ID = "agent_example"
 TOOLS = {"tool_demo": {"type": "client", "name": "lookup", "expects_response": True}}
+
+
+def drive(agent, messages, tools=None):
+    session = Session()
+
+    def invoke(call):
+        if not tools or call.name not in tools:
+            raise ReplayError("Unbound client tool")
+        return tools[call.name](**call.arguments)
+
+    with agent.open(messages, session) as driver:
+        play(messages, driver, session, invoke)
+    return SimpleNamespace(
+        conversation_id=session.conversation_id,
+        replies=tuple(x["text"] for x in session.history if x["role"] == "agent"),
+        tool_calls=tuple(x["text"] for x in session.history if x["role"] == "tool"),
+    )
 
 
 def completed(text="Found sample-1.", turn_id="turn_1"):
@@ -88,17 +99,15 @@ def test_real_message_protocol_with_two_turns_and_local_results(provider):
     provider.responses = [waiting(action()), completed(), completed("Still open", "turn_2")]
     lookup = Mock(return_value={"open": True})
     agent = ElevenLabs(branch_id="branch_test", environment="qa", dynamic_variables={"name": "Example"}, prompt="Test")
-    result = test_agent(
+    result = drive(
         agent,
         ["Check sample-1", "And now?"],
         {"lookup": lookup},
-        observe=lambda: Observation(outcome="existing", effects={"lookups": lookup.call_count}),
     )
     assert result.conversation_id == "conv_synthetic"
     assert result.replies == ("Found sample-1.", "Still open")
-    assert "sample-1" not in repr(result)
+    assert "sample-1" not in repr(agent)
     assert result.tool_calls == ("lookup",)
-    assert result.outcome == "existing" and result.effects == {"lookups": 1}
     lookup.assert_called_once_with(reference="sample-1")
     assert provider.requests[0][:3] == ("GET", f"agents/{AGENT_ID}", {"branch_id": "branch_test"})
     assert provider.requests[1][:3] == ("GET", "tools/tool_demo", {"environment": "qa"})
@@ -136,16 +145,15 @@ def test_real_message_protocol_with_two_turns_and_local_results(provider):
 def test_multiple_actions_and_sequential_rounds(provider):
     provider.responses = [waiting(action("a"), action("b")), waiting(action("c")), completed()]
     lookup = Mock(side_effect=["one", "two", "three"])
-    result = test_agent(ElevenLabs(), ["Check"], {"lookup": lookup})
+    result = drive(ElevenLabs(), ["Check"], {"lookup": lookup})
     assert result.tool_calls == ("lookup",) * 3
-    assert result.outcome is None
     assert [x["result"] for x in provider.requests[4][3]["input"]] == ["one", "two"]
     assert provider.requests[5][3]["input"][0]["result"] == "three"
 
 
 def test_failure_fixture_can_reach_the_agent(provider):
     provider.responses = [waiting(action()), completed("The lookup is temporarily unavailable.")]
-    result = test_agent(ElevenLabs(), ["Check"], {"lookup": Mock(return_value={"status": "error"})})
+    result = drive(ElevenLabs(), ["Check"], {"lookup": Mock(return_value={"status": "error"})})
     assert provider.requests[-1][3]["input"][0]["is_error"] is True
     assert "unavailable" in result.replies[-1]
 
@@ -154,7 +162,7 @@ def test_text_only_agent_needs_no_tool_definitions(provider, monkeypatch):
     provider.prompt = {"built_in_tools": {"end_call": {"type": "system"}}}
     provider.responses = [completed("Hello!")]
     monkeypatch.setenv("ELEVENLABS_TEST_ENVIRONMENT", "sandbox")
-    result = test_agent(ElevenLabs(), ["Hello"])
+    result = drive(ElevenLabs(), ["Hello"])
     assert result.replies == ("Hello!",)
     assert not result.tool_calls
     assert provider.requests[1][3]["environment"] == "sandbox"
@@ -167,7 +175,7 @@ def test_profile_is_reusable_and_does_not_mutate_agent(provider, tmp_path):
     assert not provider.requests
     provider.responses = [completed("Hola"), completed("Hola")]
     for _ in range(2):
-        assert test_agent(agent, ["Hola"]).replies == ("Hola",)
+        assert drive(agent, ["Hola"]).replies == ("Hola",)
     created = [body for method, path, _, body in provider.requests if method == "POST" and path == "conversations"]
     assert len(created) == 2
     assert created[0]["agent"]["overrides"] == {"tool_ids": [], "language": "es"}
@@ -177,7 +185,7 @@ def test_missing_test_credentials_no_production_fallback(provider, monkeypatch):
     monkeypatch.delenv("ELEVENLABS_TEST_API_KEY")
     monkeypatch.setenv("ELEVENLABS_API_KEY", "unused")
     with pytest.raises(ElevenLabsError, match="TEST_API_KEY"):
-        test_agent(ElevenLabs(), ["Hello"])
+        drive(ElevenLabs(), ["Hello"])
     monkeypatch.delenv("ELEVENLABS_TEST_AGENT_ID")
     with pytest.raises(ElevenLabsError, match="TEST_AGENT_ID"):
         ElevenLabs()
@@ -204,7 +212,7 @@ def test_rejects_external_tools_before_creating_conversation(provider, setting):
     else:
         provider.tools["tool_demo"] = {"type": setting, "name": "lookup"}
     with pytest.raises(ElevenLabsError):
-        test_agent(ElevenLabs(), ["Hello"])
+        drive(ElevenLabs(), ["Hello"])
     assert all(method == "GET" for method, *_ in provider.requests)
 
 
@@ -226,7 +234,7 @@ def test_rejects_external_tools_before_creating_conversation(provider, setting):
 def test_failure_is_not_retried_or_leaked(provider, reply):
     provider.responses = [reply]
     with pytest.raises(ElevenLabsError) as error:
-        test_agent(ElevenLabs(), ["Hello"])
+        drive(ElevenLabs(), ["Hello"])
     assert "PRIVATE" not in str(error.value)
     assert sum(path.endswith("/messages") for _, path, _, _ in provider.requests) == 1
 
@@ -234,57 +242,26 @@ def test_failure_is_not_retried_or_leaked(provider, reply):
 def test_missing_handler_or_duplicate_call_stops_pending_turn(provider):
     provider.responses = [waiting(action())]
     with pytest.raises(ReplayError, match="Unbound"):
-        test_agent(ElevenLabs(), ["Hello"])
+        drive(ElevenLabs(), ["Hello"])
     assert provider.requests[-1][1].endswith("/stop")
     lookup = Mock(return_value="ok")
     provider.responses = [waiting(action()), waiting(action())]
     with pytest.raises(ReplayError, match="Duplicate"):
-        test_agent(ElevenLabs(), ["Hello"], {"lookup": lookup})
+        drive(ElevenLabs(), ["Hello"], {"lookup": lookup})
     lookup.assert_called_once()
     assert provider.requests[-1][3] == {"turn_id": "turn_1"}
 
 
 def test_turn_and_action_budgets(provider):
     with pytest.raises(ElevenLabsError, match="turn budget"):
-        test_agent(ElevenLabs(max_turns=1), ["first", "second"])
+        drive(ElevenLabs(max_turns=1), ["first", "second"])
     assert not provider.requests
     lookup = Mock()
     provider.responses = [waiting(action())]
     with pytest.raises(ElevenLabsError, match="tool budget"):
-        test_agent(ElevenLabs(max_tool_calls=0), ["Check"], {"lookup": lookup})
+        drive(ElevenLabs(max_tool_calls=0), ["Check"], {"lookup": lookup})
     lookup.assert_not_called()
     assert provider.requests[-1][1].endswith("/stop")
-
-
-def test_cli_requires_explicit_live_and_exact_case(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("ELEVENLABS_TEST_API_KEY", raising=False)
-    monkeypatch.delenv("ELEVENLABS_TEST_ENVIRONMENT", raising=False)
-    monkeypatch.setenv("ELEVENLABS_TEST_AGENT_ID", AGENT_ID)
-    assert main(["init", "--legacy"]) == 0
-    assert main(["test", "demo", "--live"]) == 2
-    assert main(["test", "demo/smoke", "--config", "test.json"]) == 2
-    assert main(["test", "demo/smoke", "--live"]) == 2
-    report = json.loads(Path("voicekit-report.json").read_text())["runs"][0]
-    assert report["mode"] == "live" and "TEST_API_KEY" in report["error"]
-    assert main(["test", "demo/smoke"]) == 0
-
-
-def test_live_worker_uses_local_target_without_a_replay(tmp_path, monkeypatch, provider):
-    monkeypatch.chdir(tmp_path)
-    assert main(["init", "--legacy"]) == 0
-    shutil.rmtree("voice_tests/replays")
-    case = Path("voice_tests/cases/demo/smoke.yaml")
-    case.write_text(case.read_text().replace("expect:", "expect:\n  reply_contains: [found]"))
-    target = Path("voice_tests/target.py")
-    target.write_text("import os\nassert 'ELEVENLABS_TEST_API_KEY' not in os.environ\n" + target.read_text())
-    # The worker installs a permanent audit hook, so execute it in its own interpreter.
-    subprocess.run(
-        [sys.executable, str(Path(__file__).resolve())],
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-        check=True,
-        timeout=15,
-    )
 
 
 def test_missing_approval_or_unsafe_config_is_not_a_live_test(provider, tmp_path):
@@ -294,14 +271,14 @@ def test_missing_approval_or_unsafe_config_is_not_a_live_test(provider, tmp_path
         ElevenLabs(config=profile)
     assert "PRIVATE" not in str(exc.value)
     with pytest.raises(ElevenLabsError, match="attached"):
-        test_agent(ElevenLabs(tool_ids=["other"]), ["hello"])
+        drive(ElevenLabs(tool_ids=["other"]), ["hello"])
     assert not any(req[0] == "POST" for req in provider.requests)
 
 
 def test_local_callback_error_is_visible_but_not_sent(provider):
     provider.responses = [waiting(action())]
     with pytest.raises(RuntimeError, match="local failure"):
-        test_agent(ElevenLabs(), ["Check"], {"lookup": Mock(side_effect=RuntimeError("local failure"))})
+        drive(ElevenLabs(), ["Check"], {"lookup": Mock(side_effect=RuntimeError("local failure"))})
     assert provider.requests[-1][1].endswith("/stop")
     assert "local failure" not in str(provider.requests)
 
@@ -310,8 +287,8 @@ def test_only_explicit_tool_subset_is_enabled(provider):
     provider.prompt["tool_ids"].append("tool_remote")
     provider.tools["tool_remote"] = {"type": "webhook"}
     provider.responses = [waiting(action()), completed()]
-    result = test_agent(ElevenLabs(tool_ids=["tool_demo"]), ["Check"], {"lookup": Mock(return_value="ok")})
-    assert result.tool_called("lookup")
+    result = drive(ElevenLabs(tool_ids=["tool_demo"]), ["Check"], {"lookup": Mock(return_value="ok")})
+    assert "lookup" in result.tool_calls
     assert provider.requests[2][3]["agent"]["overrides"] == {"tool_ids": ["tool_demo"]}
 
 
@@ -319,18 +296,5 @@ def test_unknown_client_action_cannot_dispatch_even_if_bound(provider):
     unexpected = Mock()
     provider.responses = [waiting(action(name="unregistered"))]
     with pytest.raises(ElevenLabsError, match="unverified"):
-        test_agent(ElevenLabs(), ["Check"], {"unregistered": unexpected})
+        drive(ElevenLabs(), ["Check"], {"unregistered": unexpected})
     unexpected.assert_not_called()
-
-
-if __name__ == "__main__":
-    from voicekit._worker import execute
-
-    fake = Provider()
-    fake.responses = [waiting(action()), completed()]
-    httpx.HTTPTransport.handle_request = lambda _, request: fake.handle(request)
-    result = execute(Path("voice_tests").resolve(), "demo/smoke", "initial", live=True)
-    assert result.status == "passed", result
-    assert result.mode == "live" and result.conversation_id == "conv_synthetic"
-    assert json.loads(fake.requests[-1][3]["input"][0]["result"])["status"] == "found"
-    assert "sample-1" not in result.model_dump_json()

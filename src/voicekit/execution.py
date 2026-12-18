@@ -2,16 +2,19 @@
 
 import time
 from collections.abc import Iterator
+from contextlib import AbstractContextManager, nullcontext
 from typing import Literal
 
 import httpx
 from pydantic import Field
 
+from .audio import prepare
 from .models import Model, ToolCall
+from .providers.chat import Chat
 from .providers.elevenlabs import ElevenLabs
 from .providers.simulation import simulate
-from .runner import ReplayError, Session, play
-from .suite import Case, HostedTarget, Line, ReplayTarget, Selection, Suite
+from .runner import Driver, ReplayError, Session, play
+from .suite import Case, HostedTarget, HttpTarget, Line, OpenAITarget, ReplayTarget, Selection, Suite
 
 
 class Verdict(Model):
@@ -22,7 +25,7 @@ class Verdict(Model):
 class Result(Model):
     scenario: str
     environment: str
-    mode: Literal["replay", "messages", "simulation"]
+    mode: Literal["replay", "messages", "simulation", "openai", "http"]
     attempt: int
     status: Literal["passed", "failed", "error"] = "error"
     checks: list[Verdict] = Field(default_factory=list)
@@ -30,9 +33,14 @@ class Result(Model):
     transcript: list[Line] = Field(default_factory=list)
     reason: str = ""
     elapsed_ms: int = 0
+    metrics: dict[str, float] = {}
 
     def summary(self):
-        return self.model_dump(exclude={"transcript", "reason"})
+        data = self.model_dump(exclude={"transcript", "reason"})
+        for index, check in enumerate(data["checks"], 1):
+            if "“" in check["label"]:
+                check["label"] = f"Reply check #{index}"
+        return data
 
 
 def check(case: Case, lines: list[Line]) -> Iterator[Verdict]:
@@ -51,20 +59,12 @@ def check(case: Case, lines: list[Line]) -> Iterator[Verdict]:
         yield Verdict(label=f"Never says “{phrase}”", passed=all(phrase.casefold() not in reply for reply in replies))
 
 
-def messages(case: Case, target: HostedTarget, turns: int, timeout: int, prompt: str | None) -> list[Line]:
-    agent_id, key = target.credentials()
-    agent = ElevenLabs(
-        agent_id,
-        api_key=key,
-        environment=target.environment,
-        branch_id=target.branch_id,
-        prompt=prompt,
-        dynamic_variables=case.dynamic_variables,
-        max_turns=turns,
-        timeout=timeout,
-    )
+def messages(suite: Suite, case: Case, target: HostedTarget | OpenAITarget | HttpTarget, turns: int, result: Result):
+    timeout = suite.config.defaults.timeout
+    prompt = suite.prompts.get(result.environment)
     session = Session()
     deadline = time.monotonic() + timeout
+    caller = case.caller or []
 
     def invoke(call: ToolCall):
         if call.name in case.tools:
@@ -77,15 +77,32 @@ def messages(case: Case, target: HostedTarget, turns: int, timeout: int, prompt:
         with httpx.Client(trust_env=False, timeout=min(remaining, 10)) as client:
             return client.post(target.client_routes[call.name], json=call.arguments).raise_for_status().json()
 
-    with agent.open(case.caller, session) as driver:
-        play(case.caller, driver, session, invoke)
-    lines = []
-    for event in session.history:
-        if "role" in event:
-            lines.append(Line.model_validate(event))
-        elif event.get("type") == "tool_call":
-            lines.append(Line(role="tool", text=event["name"], arguments=event["arguments"]))
-    return lines
+    context: AbstractContextManager[Driver]
+    if isinstance(target, HostedTarget):
+        agent_id, key = target.credentials()
+        agent = ElevenLabs(
+            agent_id,
+            api_key=key,
+            environment=target.environment,
+            branch_id=target.branch_id,
+            prompt=prompt,
+            dynamic_variables=case.dynamic_variables,
+            max_turns=turns,
+            timeout=timeout,
+        )
+        context = agent.open(caller, session)
+    else:
+        audio = prepare(suite.root, case.audio) if case.audio else None
+        context = nullcontext(Chat(target, case, prompt, audio, deadline))
+    with context as driver:
+        play(caller, driver, session, invoke)
+    result.transcript = [Line.model_validate(event) for event in session.history]
+    result.metrics = session.metrics
+    if case.audio:
+        for name, value in result.metrics.items():
+            limit = 0 if name == "spoke_during_silence" else getattr(case.audio, "max_" + name, None)
+            if limit is not None:
+                result.checks.append(Verdict(label=f"{name}: {value:.3g} ≤ {limit}", passed=value <= limit))
 
 
 def execute(suite: Suite, selection: Selection, *, allow_live: bool) -> Iterator[Result]:
@@ -95,7 +112,9 @@ def execute(suite: Suite, selection: Selection, *, allow_live: bool) -> Iterator
         case = suite.cases[name]
         for env in selection.environments:
             target = suite.config.environments[env]
-            mode = "replay" if isinstance(target, ReplayTarget) else "simulation" if case.behavior else "messages"
+            mode = target.provider
+            if isinstance(target, HostedTarget):
+                mode = "simulation" if case.behavior else "messages"
             for attempt in range(1, selection.repetitions + 1):
                 result = Result(scenario=name, environment=env, mode=mode, attempt=attempt)
                 start = time.monotonic()
@@ -103,23 +122,20 @@ def execute(suite: Suite, selection: Selection, *, allow_live: bool) -> Iterator
                     turns = case.max_turns or defaults.max_turns
                     if isinstance(target, ReplayTarget):
                         result.transcript = suite.replays[env][name]
-                        callers = [line.text for line in result.transcript if line.role == "caller"]
-                        if callers != case.caller or not any(line.role == "agent" for line in result.transcript):
-                            raise ReplayError("Replay requires the same caller messages and at least one reply")
-                    elif case.behavior:
+                    elif isinstance(target, HostedTarget) and case.behavior:
                         simulation = simulate(case, target, turns, defaults.timeout, suite.prompts.get(env))
                         result.transcript = simulation.transcript
                         result.reason = simulation.reason
                         result.checks.append(Verdict(label="ElevenLabs success criteria", passed=simulation.passed))
                     else:
-                        result.transcript = messages(case, target, turns, defaults.timeout, suite.prompts.get(env))
+                        messages(suite, case, target, turns, result)
                     result.checks.extend(check(case, result.transcript))
                     result.status = "passed" if all(item.passed for item in result.checks) else "failed"
                 except ReplayError as exc:
                     result.error = str(exc)
                 except httpx.HTTPStatusError as exc:
                     result.error = f"Request rejected (HTTP {exc.response.status_code})"
-                except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError, OSError):
+                except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError, OSError):
                     result.error = "Provider or local tool request failed or returned an invalid response"
                 result.elapsed_ms = round((time.monotonic() - start) * 1000)
                 yield result

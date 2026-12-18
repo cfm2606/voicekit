@@ -1,0 +1,82 @@
+# CLI and YAML v1
+
+Install the checked-out project with `uv tool install --python 3.12 .` or `pipx install .`.
+For an isolated wheel install, substitute a downloaded `.whl` file for the dot. `voicekit version`
+prints the installed package version. Run `voicekit COMMAND --help` for flags.
+
+| Command | Behavior |
+|---|---|
+| `init` | Copy the offline demo into an empty directory; refuse collisions |
+| `validate` | Check syntax, paths, turn budgets, provider compatibility and replay alignment without credentials or network |
+| `doctor` | Load the suite and check credential presence/format, not connectivity, permissions or balances |
+| `list --tag regression` | Show matching IDs, names and tags |
+| `run [id, file or directory]` | Run the first configured environment by default |
+| `run --env local,staging --repeat 3` | Run each case three times per environment; compare pass rates to the first |
+| `run --failed` | Select failing/error scenario IDs from the last saved run; compare across that batch's environments unless `--env` is set |
+| `serve --port 8765` | Serve the current suite snapshot at 127.0.0.1 only; reload the browser for new history, restart for new files |
+
+`list`, `validate`, `doctor`, `run`, `serve` accept `--config path/to/voicekit.yaml`.
+`list`, `run` and `validate` accept selectors and `--tag`. `doctor` and `validate` default to all
+configured targets; use `--env` and a compatible subset for mixed suites.
+`run`/`serve` default to offline-only; explicitly add `--live` to permit network access.
+The UI also asks for confirmation. Runs are sequential. Closing the tab doesn't cancel a run.
+
+## Configuration
+
+```yaml
+version: 1
+name: Support agent
+scenarios: scenarios
+defaults: {repetitions: 1, max_turns: 12, timeout: 90}
+environments:
+  local:
+    provider: replay
+    file: transcripts/local.yaml
+  staging:
+    provider: elevenlabs
+    environment: staging
+    agent_id_env: ELEVENLABS_STAGING_AGENT_ID
+    api_key_env: ELEVENLABS_STAGING_TEST_API_KEY
+```
+
+Paths are relative to the configuration. Give each environment a unique name. The scenario ID is
+its relative path below `scenarios`, without `.yaml`. Organize by agent using subdirectories.
+Each segment, tag and tool name must start with an ASCII letter and may contain letters, digits,
+`-` or `_` (maximum 80 characters). Quote YAML booleans like `"yes"`, times and dates used as strings.
+Duplicate keys and unrecognized fields are rejected. Repetitions: 1–10. Timeout: 1–600 seconds per attempt
+(provider calls use the remaining budget, not a hard process kill). Caller turns: 1–50. Scripted drivers
+allow at most 16 tool calls. Defaults are shown above.
+
+## Scenario fields
+
+`name` and one caller mode are required. `version` defaults to 1. Optional `tags`, `description`,
+`max_turns`, `dynamic_variables` (ElevenLabs scalars), `parameters` (tool JSON schemas for chat),
+`audio`, `tools` and `expect` are documented here and in the [provider guide](providers.md).
+
+- `caller`: ordered list of user messages. Supply a deterministic check or audio test.
+- `behavior`: a simulated caller description; supply 1–30 natural-language `expectations`.
+- `tools.NAME.response`: static JSON value returned on every request. Not a real side effect.
+- `expect.called` / `expect.not_called`: lists of required/prohibited tool names.
+- `expect.arguments`: mapping from tool name to exact argument object. At least one call must match.
+- `expect.reply_contains` / `expect.reply_excludes`: case-insensitive substrings anywhere in an agent
+  reply. Each required phrase must appear within one reply; all checks must pass.
+
+For IDE completion associate `voicekit.yaml` with [the configuration schema](../schemas/voicekit-v1.schema.json)
+and `scenarios/**/*.yaml` with [the scenario schema](../schemas/scenario-v1.schema.json). Runtime validation
+also checks relationships between fields, files and targets that JSON Schema cannot express.
+
+## Results
+
+Exit codes: 0 passed, 1 failed expectation, 2 setup/transport/execution error. Errors outrank failures.
+`--report PATH` writes JSON unless `--format json|junit|html` specifies otherwise. A format without a
+path writes `voicekit-report.json`, `.xml` or `.html` in the current directory. Choose a dedicated output
+path: files are replaced. The browser exports the full selected batch, not just the visible rows.
+An environment below the first selected environment's pass rate for a case is flagged as a regression;
+this is descriptive, not a statistical significance test.
+
+History keeps the latest 50 batches per config filename in `.voicekit/history.sqlite3` next to the config.
+Use `--no-history` to disable reads and writes, including `--failed`. Delete this database when no runner
+is using it to clear local history for that directory. Reports and history store IDs, mode, tool names,
+check outcomes, metrics, timings and safe error messages, not transcripts, mock values, tool arguments,
+expected phrases or judge rationale. The browser can inspect live results in memory. `serve --redact`
+hides conversation details in results; it does **not** hide the suite definitions from the editor.

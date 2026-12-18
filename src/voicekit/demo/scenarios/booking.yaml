@@ -1,3 +1,5 @@
+version: 1
+tags: [regression, scheduling]
 name: Book a new appointment
 description: Offer an available slot and wait for confirmation before booking.
 caller:

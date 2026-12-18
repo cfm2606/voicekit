@@ -1,0 +1,303 @@
+{
+  "$defs": {
+    "Defaults": {
+      "additionalProperties": false,
+      "properties": {
+        "max_turns": {
+          "default": 12,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Turns",
+          "type": "integer"
+        },
+        "repetitions": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Repetitions",
+          "type": "integer"
+        },
+        "timeout": {
+          "default": 90,
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Timeout",
+          "type": "integer"
+        }
+      },
+      "title": "Defaults",
+      "type": "object"
+    },
+    "HostedTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_id_env": {
+          "default": "ELEVENLABS_TEST_AGENT_ID",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "title": "Agent Id Env",
+          "type": "string"
+        },
+        "api_key_env": {
+          "default": "ELEVENLABS_TEST_API_KEY",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "title": "Api Key Env",
+          "type": "string"
+        },
+        "branch_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,256}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch Id"
+        },
+        "client_routes": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "pattern": "^http://(127\\.0\\.0\\.1|localhost):[0-9]{1,5}/[a-zA-Z0-9/_-]+$",
+              "type": "string"
+            }
+          },
+          "title": "Client Routes",
+          "type": "object"
+        },
+        "environment": {
+          "enum": [
+            "development",
+            "staging",
+            "sandbox",
+            "qa",
+            "test"
+          ],
+          "title": "Environment",
+          "type": "string"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "provider": {
+          "const": "elevenlabs",
+          "title": "Provider",
+          "type": "string"
+        },
+        "tool_ids": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "pattern": "^[a-zA-Z0-9_-]{1,256}$",
+              "type": "string"
+            }
+          },
+          "title": "Tool Ids",
+          "type": "object"
+        }
+      },
+      "required": [
+        "provider",
+        "environment"
+      ],
+      "title": "HostedTarget",
+      "type": "object"
+    },
+    "HttpTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "client_routes": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "pattern": "^http://(127\\.0\\.0\\.1|localhost):[0-9]{1,5}/[a-zA-Z0-9/_-]+$",
+              "type": "string"
+            }
+          },
+          "title": "Client Routes",
+          "type": "object"
+        },
+        "endpoint": {
+          "pattern": "^http://(127\\.0\\.0\\.1|localhost):[0-9]{1,5}/[a-zA-Z0-9/_-]+$",
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "provider": {
+          "const": "http",
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "endpoint"
+      ],
+      "title": "HttpTarget",
+      "type": "object"
+    },
+    "OpenAITarget": {
+      "additionalProperties": false,
+      "properties": {
+        "api_key_env": {
+          "default": "OPENAI_TEST_API_KEY",
+          "pattern": "^[A-Z_][A-Z0-9_]*$",
+          "title": "Api Key Env",
+          "type": "string"
+        },
+        "client_routes": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "pattern": "^http://(127\\.0\\.0\\.1|localhost):[0-9]{1,5}/[a-zA-Z0-9/_-]+$",
+              "type": "string"
+            }
+          },
+          "title": "Client Routes",
+          "type": "object"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "provider": {
+          "const": "openai",
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model"
+      ],
+      "title": "OpenAITarget",
+      "type": "object"
+    },
+    "ReplayTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "provider": {
+          "const": "replay",
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "file"
+      ],
+      "title": "ReplayTarget",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "defaults": {
+      "$ref": "#/$defs/Defaults",
+      "default": {
+        "max_turns": 12,
+        "repetitions": 1,
+        "timeout": 90
+      }
+    },
+    "environments": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+          "discriminator": {
+            "mapping": {
+              "elevenlabs": "#/$defs/HostedTarget",
+              "http": "#/$defs/HttpTarget",
+              "openai": "#/$defs/OpenAITarget",
+              "replay": "#/$defs/ReplayTarget"
+            },
+            "propertyName": "provider"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReplayTarget"
+            },
+            {
+              "$ref": "#/$defs/HostedTarget"
+            },
+            {
+              "$ref": "#/$defs/OpenAITarget"
+            },
+            {
+              "$ref": "#/$defs/HttpTarget"
+            }
+          ]
+        }
+      },
+      "title": "Environments",
+      "type": "object"
+    },
+    "name": {
+      "default": "Agent tests",
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "scenarios": {
+      "default": "scenarios",
+      "minLength": 1,
+      "title": "Scenarios",
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "environments"
+  ],
+  "title": "Config",
+  "type": "object"
+}

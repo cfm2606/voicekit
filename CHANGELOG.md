@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0a1 — initial alpha
+
+- One YAML v1 runner for the CLI and browser, with an offline comparison demo.
+- Validation, environment diagnostics, scenario listing, tag filters and failure reruns.
+- SQLite summaries, pass-rate comparisons, JSON, JUnit and standalone HTML reports.
+- Visual scenario and environment draft editing with validated YAML downloads.
+- Experimental ElevenLabs native simulations and scripted calls, OpenAI text and local HTTP agents.
+- Instrumented HTTP audio fixtures with noise, silence, interruption timing and transcription checks.
+- Removed the pre-release SDK, Python targets, `voicekit test` and `init --legacy`. Use `voicekit run`
+  and declare tool mocks or loopback routes in YAML instead.
+
+Hosted integrations have simulated protocol tests, not provider certification.

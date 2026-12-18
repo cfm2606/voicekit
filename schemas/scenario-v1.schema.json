@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "Audio": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "title": "File",
+          "type": "string"
+        },
+        "interrupt_at_ms": {
+          "anyOf": [
+            {
+              "maximum": 60000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interrupt At Ms"
+        },
+        "max_overlap_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Overlap Ms"
+        },
+        "max_response_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Response Ms"
+        },
+        "max_stop_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Stop Ms"
+        },
+        "max_word_error_rate": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Word Error Rate",
+          "type": "number"
+        },
+        "noise_amplitude": {
+          "default": 0,
+          "maximum": 32767,
+          "minimum": 0,
+          "title": "Noise Amplitude",
+          "type": "integer"
+        },
+        "silence_ms": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Silence Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Audio",
+      "type": "object"
+    },
+    "Checks": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            }
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "called": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$",
+            "type": "string"
+          },
+          "title": "Called",
+          "type": "array"
+        },
+        "not_called": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$",
+            "type": "string"
+          },
+          "title": "Not Called",
+          "type": "array"
+        },
+        "reply_contains": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Reply Contains",
+          "type": "array"
+        },
+        "reply_excludes": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Reply Excludes",
+          "type": "array"
+        }
+      },
+      "title": "Checks",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Mock": {
+      "additionalProperties": false,
+      "properties": {
+        "response": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "title": "Mock",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "behavior": {
+          "type": "null"
+        },
+        "caller": {
+          "type": "array"
+        },
+        "expectations": {
+          "maxItems": 0
+        }
+      },
+      "required": [
+        "caller"
+      ]
+    },
+    {
+      "properties": {
+        "behavior": {
+          "type": "string"
+        },
+        "caller": {
+          "type": "null"
+        },
+        "expectations": {
+          "minItems": 1
+        }
+      },
+      "required": [
+        "behavior",
+        "expectations"
+      ]
+    }
+  ],
+  "properties": {
+    "audio": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Audio"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "behavior": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Behavior"
+    },
+    "caller": {
+      "anyOf": [
+        {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Caller"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "dynamic_variables": {
+      "default": {},
+      "patternProperties": {
+        "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "title": "Dynamic Variables",
+      "type": "object"
+    },
+    "expect": {
+      "$ref": "#/$defs/Checks",
+      "default": {
+        "arguments": {},
+        "called": [],
+        "not_called": [],
+        "reply_contains": [],
+        "reply_excludes": []
+      }
+    },
+    "expectations": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Expectations",
+      "type": "array"
+    },
+    "max_turns": {
+      "anyOf": [
+        {
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Turns"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "parameters": {
+      "default": {},
+      "patternProperties": {
+        "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        }
+      },
+      "title": "Parameters",
+      "type": "object"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$",
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "tools": {
+      "default": {},
+      "patternProperties": {
+        "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+          "$ref": "#/$defs/Mock"
+        }
+      },
+      "title": "Tools",
+      "type": "object"
+    },
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "Case",
+  "type": "object"
+}

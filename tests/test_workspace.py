@@ -70,7 +70,13 @@ def test_ui_matches_cli_and_exports_valid_yaml(demo):
         result = response.json()[0]
         assert result["transcript"][1]["arguments"] == {"reference": "TEST-42"}
         assert main(["run", "existing", "--report", "summary.json"]) == 0
-        assert json.loads(Path("summary.json").read_text())["runs"][0]["checks"] == result["checks"]
+        summary = json.loads(Path("summary.json").read_text())["runs"][0]
+        assert [c["passed"] for c in summary["checks"]] == [c["passed"] for c in result["checks"]]
+        assert "Wednesday" not in json.dumps(summary)
+        assert (
+            web.post("/api/report/json", headers=HEADERS, json=[result]).json()["runs"][0]["checks"]
+            == summary["checks"]
+        )
         draft = {"name": "Greeting", "behavior": "Greet the agent", "expectations": ["Replies"]}
         exported = web.post("/api/export", headers=HEADERS, json=draft)
         assert Case.model_validate(yaml.safe_load(exported.text)) == Case.model_validate(draft)

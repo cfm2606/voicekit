@@ -47,9 +47,10 @@ def evaluate(run: dict, case: Case) -> Simulation:
     rationale = condition.get("rationale") or {}
     lines = []
     for item in run.get("agent_responses") or []:
-        role = {"user": "caller", "agent": "agent"}[item["role"]]
+        if item["role"] not in {"user", "agent"}:
+            raise ReplayError("Unknown transcript role")
         if item.get("message"):
-            lines.append(Line(role=role, text=item["message"]))
+            lines.append(Line(role="caller" if item["role"] == "user" else "agent", text=item["message"]))
         for call in item.get("tool_calls") or []:
             if call["tool_has_been_called"]:
                 lines.append(Line(role="tool", text=call["tool_name"], arguments=json.loads(call["params_as_json"])))
@@ -79,7 +80,7 @@ def simulate(case: Case, target: HostedTarget, turns: int, timeout: int, prompt:
         test = request("POST", "agent-testing/create", json=definition(case, target, turns))
         test_id = identifier.validate_python(test["id"])
         try:
-            body = {"tests": [{"test_id": test_id}]}
+            body: dict = {"tests": [{"test_id": test_id}]}
             if target.branch_id:
                 body["branch_id"] = target.branch_id
             if prompt:

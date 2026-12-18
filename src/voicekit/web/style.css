@@ -30,7 +30,12 @@ header .bar {min-height: 74px}
 .logo {display: flex; gap: 8px; align-items: center; font-size: 22px; letter-spacing: -1px}
 svg {width: 34px; stroke: var(--green); stroke-linecap: round; stroke-width: 4}
 #suite {border-left: 1px solid var(--line); padding-left: 20px; margin-left: 8px; color: var(--muted)}
-#new, #history, #close {margin-left: auto}
+#manage, #history, #close {margin-left: auto}
+.heading select {font-size: 13px; padding: 6px 8px; max-width: 130px}
+#history {max-width: 100%}
+.regression {color: var(--red); font-weight: 600}
+#edit {margin-left: auto; font-size: 13px; padding: 5px 9px}
+#profileError {color: var(--red); margin-bottom: 12px}
 .title {margin: 32px 0 20px}
 h1 {font-size: clamp(27px, 3vw, 36px); line-height: 1.25; letter-spacing: -1.35px}
 h2 {font-size: 19px; letter-spacing: -.5px; margin-right: auto}

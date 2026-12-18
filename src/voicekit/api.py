@@ -3,19 +3,16 @@ from threading import Lock
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .execution import Result, execute
-from .models import Name, Report, ScenarioId
-from .project import Project
-from .suite import Case, HostedTarget, Selection, Suite
+from .reports import Format, history, render
+from .suite import Case, Config, ReplayTarget, Selection, Suite
 
 
-def workspace(suite: Suite, *, allow_live: bool = False) -> FastAPI:
+def workspace(suite: Suite, *, allow_live: bool = False, persist: bool = True, redact: bool = False) -> FastAPI:
     """A local, read-only suite snapshot. No arbitrary paths, credentials or URLs from the browser."""
     app = FastAPI(title="VoiceKit", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -48,13 +45,14 @@ def workspace(suite: Suite, *, allow_live: bool = False) -> FastAPI:
             "environments": {
                 name: {
                     "provider": target.provider,
-                    "routes": list(target.client_routes) if isinstance(target, HostedTarget) else [],
+                    "routes": [] if isinstance(target, ReplayTarget) else list(target.client_routes),
                 }
                 for name, target in suite.config.environments.items()
             },
-            "scenarios": {
-                name: case.model_dump(exclude={"tools", "dynamic_variables"}) for name, case in suite.cases.items()
-            },
+            "scenarios": {name: case.model_dump() for name, case in suite.cases.items()},
+            "config": suite.config.model_dump(exclude_none=True),
+            "history": history(suite) if persist else [],
+            "redact": redact,
         }
 
     @app.post("/api/runs")
@@ -62,7 +60,12 @@ def workspace(suite: Suite, *, allow_live: bool = False) -> FastAPI:
         if not running.acquire(blocking=False):
             raise HTTPException(409, "Another suite is running")
         try:
-            return list(execute(suite, selection, allow_live=allow_live))
+            results = list(execute(suite, selection, allow_live=allow_live))
+            if persist:
+                history(suite, selection, results)
+            if redact:
+                return [Result.model_validate(item.summary()) for item in results]
+            return results
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         finally:
@@ -70,48 +73,17 @@ def workspace(suite: Suite, *, allow_live: bool = False) -> FastAPI:
 
     @app.post("/api/export")
     def export(case: Case):
-        data = case.model_dump(exclude_defaults=True)
+        data = {"version": case.version, **case.model_dump(exclude_defaults=True)}
         return Response(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), media_type="application/yaml")
 
-    return app
+    @app.post("/api/config")
+    def config(data: Config):
+        return Response(
+            yaml.safe_dump(data.model_dump(exclude_none=True), sort_keys=False), media_type="application/yaml"
+        )
 
-
-class RunRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    scenario_id: ScenarioId
-
-
-def create_app(directory: str | Path = "voice_tests") -> FastAPI:
-    project = Project(directory)
-    app = FastAPI(title="VoiceKit · Offline replay")
-
-    @app.exception_handler(RequestValidationError)
-    async def invalid_request(request: Request, exc: RequestValidationError):
-        return JSONResponse(status_code=422, content={"detail": "Expected only a valid scenario_id"})
-
-    @app.get("/scenarios")
-    def scenarios(agent: Name | None = None) -> list[str]:
-        return list(project.for_agent(agent) if agent else project.scenarios)
-
-    @app.post("/agents/{agent}/runs", responses={500: {"model": list[Report]}})
-    def run_agent(agent: Name, response: Response) -> list[Report]:
-        """Replay an agent's cases in order. Each case has its own isolated worker."""
-        names = project.for_agent(agent)
-        if not names:
-            raise HTTPException(status_code=404, detail="Unknown agent")
-        reports = [project.run(name) for name in names]
-        if any(report.status == "error" for report in reports):
-            response.status_code = 500
-        return reports
-
-    @app.post("/runs", responses={500: {"model": Report}})
-    def run_case(body: RunRequest, response: Response) -> Report:
-        """Run one registered case. A completed run can pass or fail; check status."""
-        if body.scenario_id not in project.scenarios:
-            raise HTTPException(status_code=404, detail="Unknown scenario")
-        report = project.run(body.scenario_id)
-        if report.status == "error":
-            response.status_code = 500
-        return report
+    @app.post("/api/report/{fmt}")
+    def report(fmt: Format, results: list[Result]):
+        return Response(render(results, fmt), media_type="application/octet-stream")
 
     return app

@@ -1,0 +1,19 @@
+version: 1
+name: Compare scripted agents
+environments:
+  local:
+    provider: http
+    endpoint: http://127.0.0.1:5000/chat
+    client_routes:
+      lookup: http://127.0.0.1:5000/test/lookup
+  openai:
+    provider: openai
+    model: gpt-4.1-mini
+    prompt: prompt.txt
+    client_routes:
+      lookup: http://127.0.0.1:5000/test/lookup
+  staging:
+    provider: elevenlabs
+    environment: staging
+    client_routes:
+      lookup: http://127.0.0.1:5000/test/lookup
