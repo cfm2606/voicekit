@@ -1,0 +1,5 @@
+[
+  {"type": "caller", "index": 0},
+  {"type": "tool_call", "call_id": "t1", "name": "lookup_request", "arguments": {}},
+  {"type": "end"}
+]

@@ -1,0 +1,6 @@
+[
+  {"type": "caller", "index": 0},
+  {"type": "agent", "text": "Confirm pickup?"},
+  {"type": "caller", "index": 1},
+  {"type": "end", "deliveries": 2}
+]

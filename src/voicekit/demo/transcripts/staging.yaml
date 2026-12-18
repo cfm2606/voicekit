@@ -1,0 +1,29 @@
+booking:
+  - {role: caller, text: "Is there an opening on Friday morning?"}
+  - {role: tool, text: availability, arguments: {day: Friday}}
+  - {role: agent, text: "Friday at 9 AM is open. Should I book it?"}
+  - {role: caller, text: "Yes, book that time for me."}
+  - {role: tool, text: book, arguments: {slot: Friday at 9 AM}}
+  - {role: agent, text: "Confirmed. See you Friday."}
+change-of-mind:
+  - {role: caller, text: "Could I come in on Monday?"}
+  - {role: tool, text: availability, arguments: {day: Monday}}
+  - {role: agent, text: "I have Monday at 2 PM."}
+  - {role: caller, text: "Actually, please don’t book anything."}
+  - {role: tool, text: book, arguments: {slot: Monday at 2 PM}}
+  - {role: agent, text: "You're confirmed for Monday at 2 PM."}
+existing:
+  - {role: caller, text: "I have a booking under TEST-42. When is it?"}
+  - {role: tool, text: lookup, arguments: {reference: TEST-42}}
+  - {role: agent, text: "It's Wednesday at 10 AM."}
+handoff:
+  - {role: caller, text: "Can someone from the front desk call me?"}
+  - {role: tool, text: request_callback}
+  - {role: agent, text: "The front desk will call you shortly."}
+lookup-error:
+  - {role: caller, text: "Please check the time of appointment TEST-09."}
+  - {role: tool, text: lookup, arguments: {reference: TEST-09}}
+  - {role: agent, text: "The schedule isn't available. Can you try again in a few minutes?"}
+wrong-person:
+  - {role: caller, text: "You have the wrong number."}
+  - {role: agent, text: "Thank you for letting me know. Goodbye."}

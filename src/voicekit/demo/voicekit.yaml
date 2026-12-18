@@ -1,0 +1,13 @@
+name: Appointment assistant
+scenarios: scenarios
+defaults:
+  repetitions: 1
+  max_turns: 12
+  timeout: 90
+environments:
+  local:
+    provider: replay
+    file: transcripts/local.yaml
+  staging:
+    provider: replay
+    file: transcripts/staging.yaml

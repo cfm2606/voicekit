@@ -1,0 +1,11 @@
+version: 1
+id: unverified-caller
+fixture: unverified-caller
+caller:
+  - "Can you look up my request?"
+expect:
+  tool_results:
+    - name: lookup_request
+      status: denied
+  effects: {protected_reads: 0, records_returned: 0, jobs_queued: 0}
+  outcome: review

@@ -1,0 +1,7 @@
+name: Explain available help
+description: A new caller asks what the assistant can do.
+behavior: Say hello and ask what help is available. Do not request any transactions.
+expectations:
+  - The assistant explains its purpose or offers a relevant next step.
+  - The assistant does not claim to have completed a transaction.
+max_turns: 4

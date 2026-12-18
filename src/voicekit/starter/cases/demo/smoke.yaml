@@ -1,0 +1,11 @@
+version: 1
+id: smoke
+fixture: one-record
+caller:
+  - "Can you check sample-1?"
+expect:
+  tool_results:
+    - name: lookup
+      status: found
+  effects: {lookups: 1}
+  outcome: resolved

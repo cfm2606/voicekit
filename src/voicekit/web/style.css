@@ -1,0 +1,106 @@
+:root {
+  --ink: #142d39;
+  --muted: #5b6e79;
+  --line: #d9e2e5;
+  --green: #086555;
+  --mint: #e4f5ee;
+  --red: #a6372c;
+  --rose: #ffede9;
+  color: var(--ink);
+  background: #f4f7f8;
+  font: 15px/1.5 "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* {box-sizing: border-box}
+body, h1, h2, h3, p, fieldset, legend {margin: 0; padding: 0}
+button, input, select, textarea {font: inherit; color: inherit; accent-color: var(--green)}
+button, input:not([type=checkbox]), select, textarea {
+  background: white; border: 1px solid #cbd7db; padding: 8px 13px; border-radius: 7px;
+}
+input[type=checkbox] {width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer}
+button, select {font-size: 14px; font-weight: 600; cursor: pointer}
+button:hover:not(:disabled) {border-color: var(--green); color: var(--green)}
+:focus-visible {outline: 3px solid #278ed3; outline-offset: 2px}
+button:disabled {cursor: default; opacity: .55}
+.primary {color: white; background: var(--green); border-color: var(--green); padding: 11px 22px}
+.primary:hover:not(:disabled) {color: white; background: #05483c}
+.wrap {width: min(1376px, 92%); margin: auto}
+.bar {display: flex; align-items: center; gap: 12px; flex-wrap: wrap}
+header {background: white; border-bottom: 1px solid var(--line)}
+header .bar {min-height: 74px}
+.logo {display: flex; gap: 8px; align-items: center; font-size: 22px; letter-spacing: -1px}
+svg {width: 34px; stroke: var(--green); stroke-linecap: round; stroke-width: 4}
+#suite {border-left: 1px solid var(--line); padding-left: 20px; margin-left: 8px; color: var(--muted)}
+#new, #history, #close {margin-left: auto}
+.title {margin: 32px 0 20px}
+h1 {font-size: clamp(27px, 3vw, 36px); line-height: 1.25; letter-spacing: -1.35px}
+h2 {font-size: 19px; letter-spacing: -.5px; margin-right: auto}
+h3 {font-size: 15px; margin: 24px 0 9px}
+#controls {display: flex; gap: 20px; flex-wrap: wrap; align-items: end}
+fieldset {border: none; display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto; min-width: 0}
+legend, label {font-size: 13px; font-weight: 600; color: var(--muted)}
+fieldset label {
+  display: flex; gap: 9px; font-size: 15px; height: 45px; align-items: center; cursor: pointer;
+  padding: 0 14px; background: white; border-radius: 7px; border: 1px solid var(--line); margin-top: 5px;
+}
+fieldset label:has(:checked) {color: var(--green); border-color: var(--green); background: var(--mint)}
+small {font-weight: 500; color: var(--muted); font-size: 12px}
+#repeat {display: block; width: 80px; height: 45px; color: var(--ink); margin-top: 5px; font-size: 15px}
+#run {min-width: 195px; height: 45px}
+#notice, #draftError {font-size: 14px; margin: 15px 0 22px; color: var(--muted)}
+#notice.error, #draftError {color: var(--red)}
+.workbench {display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(340px, 1fr); border: 1px solid var(--line);
+  background: white; border-radius: 13px; margin-bottom: 44px; overflow: hidden}
+.matrix {min-width: 0}
+.heading {padding: 19px 22px; min-height: 75px}
+.heading button, .tabs button {font-size: 13px; padding: 6px 9px}
+#count {font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px}
+.scroll {overflow: auto}
+table {border-collapse: collapse; width: 100%; text-align: left; font-size: 14px}
+th, td {padding: 13px 12px; border-block: 1px solid #e7edef; white-space: nowrap}
+th {background: #f7f9fa; font-weight: 600; font-size: 13px; color: var(--muted)}
+td:first-child, th:first-child {padding-left: 22px; padding-right: 4px; width: 38px}
+td:nth-child(2) {white-space: normal; min-width: 165px}
+thead th:nth-child(2) {width: 60%}
+td:last-child, th:last-child {padding-right: 20px}
+td button {border: none; text-align: left; padding: 0; background: transparent}
+td button small {display: block; margin-top: 2px; overflow-wrap: anywhere}
+tbody tr:hover {background: #f7fafb}
+tr.selected {background: #eff9f6; box-shadow: inset 3px 0 var(--green)}
+td .status {padding: 4px 9px; font-size: 13px; color: var(--muted); white-space: nowrap}
+.passed, .status.passed, .passed:hover:not(:disabled) {background: var(--mint); color: var(--green)}
+.failed, .status.failed, .failed:hover:not(:disabled), .status.error {background: var(--rose); color: var(--red)}
+.status[aria-pressed=true] {outline: 1px solid currentColor}
+tfoot td {font-weight: 600; border-bottom: 0; font-size: 13px}
+aside {padding: 23px 26px 30px; border-left: 1px solid var(--line); overflow-wrap: anywhere}
+aside p, dialog p {font-size: 14px; color: var(--muted); margin-top: 6px}
+.tabs {margin-top: 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center}
+.tabs button[aria-pressed=true] {background: var(--ink); color: white; border-color: var(--ink)}
+.tabs select {margin-left: auto; padding: 6px}
+.check {display: flex; gap: 10px; padding: 5px 0; font-size: 14px}
+.check b {width: 20px; height: 20px; text-align: center; border-radius: 50%; flex-shrink: 0}
+.line {display: grid; grid-template-columns: 58px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid #edf1f2; font-size: 14px; white-space: pre-wrap}
+.line b {font-size: 13px; color: var(--muted)}
+.agent b {color: var(--green)}
+.tool code {font-size: 12px; background: #eff3f6; padding: 4px 7px; border-radius: 5px; width: fit-content}
+dialog {border: none; border-radius: 14px; width: min(500px, 94vw); padding: 25px; color: var(--ink)}
+dialog::backdrop {background: #142d3966}
+dialog label {display: block; margin-top: 14px}
+dialog input, dialog select, textarea {width: 100%; display: block; margin-top: 4px; color: var(--ink); font-weight: 400; font-size: 15px}
+@media(max-width: 920px) {
+  .workbench {grid-template-columns: minmax(0,1fr)}
+  aside {border: 0; border-top: 1px solid var(--line)}
+  #controls {gap: 12px}
+}
+@media(max-width: 570px) {
+  #suite {order: 3; width: 100%; border: 0; margin: 0; padding: 0}
+  header .bar {padding: 14px 0}
+  .title {margin-top: 22px}
+  .heading, aside {padding: 16px}
+  td:first-child, th:first-child {padding-left: 12px}
+  th, td, td:last-child, th:last-child {padding: 10px 5px}
+  td:nth-child(2) {min-width: 110px}
+  td .status {padding: 4px}
+  #targets {width: 100%}
+  #run {flex: 1}
+  #history {max-width: 100%; margin: 0}
+}

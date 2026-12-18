@@ -1,0 +1,9 @@
+version: 1
+id: unoffered-option
+fixture: unsupported-choice
+caller:
+  - "Can I have express instead?"
+  - "Yes."
+expect:
+  effects: {jobs_queued: 0}
+  outcome: review

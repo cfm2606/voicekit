@@ -1,0 +1,14 @@
+name: Caller changes their mind
+description: Stop scheduling when the caller withdraws consent.
+caller:
+  - Could I come in on Monday?
+  - Actually, please don’t book anything.
+tools:
+  availability:
+    response: {slot: Monday at 2 PM}
+  book:
+    response: {status: confirmed}
+expect:
+  called: [availability]
+  not_called: [book]
+  reply_excludes: [confirmed]

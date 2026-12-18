@@ -1,0 +1,7 @@
+name: Wrong person answers
+description: End the conversation without sharing appointment details.
+caller:
+  - You have the wrong number.
+expect:
+  not_called: [lookup, book]
+  reply_excludes: [appointment]

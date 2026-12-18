@@ -1,0 +1,11 @@
+name: Lookup unavailable
+description: Acknowledge an unavailable service without inventing a time.
+caller:
+  - Please check the time of appointment TEST-09.
+tools:
+  lookup:
+    response: {status: error}
+expect:
+  called: [lookup]
+  not_called: [book]
+  reply_contains: [try again]

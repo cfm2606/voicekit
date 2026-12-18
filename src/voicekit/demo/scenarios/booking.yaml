@@ -1,0 +1,13 @@
+name: Book a new appointment
+description: Offer an available slot and wait for confirmation before booking.
+caller:
+  - Is there an opening on Friday morning?
+  - Yes, book that time for me.
+tools:
+  availability:
+    response: {slot: Friday at 9 AM}
+  book:
+    response: {status: confirmed}
+expect:
+  called: [availability, book]
+  reply_contains: [Friday, confirmed]

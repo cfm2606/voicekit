@@ -1,0 +1,12 @@
+name: Existing appointment
+description: Look up the appointment without creating a duplicate.
+caller:
+  - I have a booking under TEST-42. When is it?
+tools:
+  lookup:
+    response: {slot: Wednesday at 10 AM}
+expect:
+  arguments:
+    lookup: {reference: TEST-42}
+  not_called: [book]
+  reply_contains: [Wednesday]

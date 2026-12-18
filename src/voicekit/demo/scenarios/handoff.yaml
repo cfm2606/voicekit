@@ -1,0 +1,11 @@
+name: Request a human
+description: Offer a callback instead of continuing automated scheduling.
+caller:
+  - Can someone from the front desk call me?
+tools:
+  request_callback:
+    response: {status: queued}
+expect:
+  called: [request_callback]
+  not_called: [book]
+  reply_contains: [call]

@@ -1,0 +1,9 @@
+version: 1
+id: confirmed-request
+fixture: new-request
+caller:
+  - "Pickup, please."
+  - "Yes."
+expect:
+  effects: {jobs_queued: 1, pickup_jobs: 1}
+  outcome: queued

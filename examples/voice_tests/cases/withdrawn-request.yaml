@@ -1,0 +1,10 @@
+version: 1
+id: withdrawn-request
+fixture: new-request
+caller:
+  - "Pickup, please."
+  - "Yes."
+  - "Actually, cancel that."
+expect:
+  effects: {jobs_queued: 0}
+  outcome: not_confirmed

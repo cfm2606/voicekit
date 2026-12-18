@@ -1,0 +1,11 @@
+version: 1
+id: lookup-unavailable
+fixture: lookup-outage
+caller:
+  - "Is my existing request still open?"
+expect:
+  tool_results:
+    - name: lookup_request
+      status: unavailable
+  effects: {protected_reads: 1, jobs_queued: 0}
+  outcome: review
