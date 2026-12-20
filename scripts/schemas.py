@@ -17,6 +17,7 @@ for filename, model in (("scenario", Case), ("voicekit", Config)):
                 "properties": {
                     "caller": {"type": "array"},
                     "behavior": {"type": "null"},
+                    "first_message": {"type": "null"},
                     "expectations": {"maxItems": 0},
                 },
             },

@@ -90,7 +90,10 @@ aside p, dialog p {font-size: 14px; color: var(--muted); margin-top: 6px}
 dialog {border: none; border-radius: 14px; width: min(500px, 94vw); padding: 25px; color: var(--ink)}
 dialog::backdrop {background: #142d3966}
 dialog label {display: block; margin-top: 14px}
-dialog input, dialog select, textarea {width: 100%; display: block; margin-top: 4px; color: var(--ink); font-weight: 400; font-size: 15px}
+dialog input:not([type=checkbox]), dialog select, textarea {width: 100%; display: block; margin-top: 4px; color: var(--ink); font-weight: 400; font-size: 15px}
+dialog details {margin-top: 14px}
+dialog [hidden] {display: none}
+dialog summary {cursor: pointer; font-weight: 600; color: var(--green)}
 @media(max-width: 920px) {
   .workbench {grid-template-columns: minmax(0,1fr)}
   aside {border: 0; border-top: 1px solid var(--line)}

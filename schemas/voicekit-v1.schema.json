@@ -67,16 +67,51 @@
           "title": "Client Routes",
           "type": "object"
         },
+        "dynamic_variables": {
+          "default": {},
+          "patternProperties": {
+            "^[a-zA-Z][a-zA-Z0-9_-]{0,79}$": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            }
+          },
+          "title": "Dynamic Variables",
+          "type": "object"
+        },
         "environment": {
-          "enum": [
-            "development",
-            "staging",
-            "sandbox",
-            "qa",
-            "test"
-          ],
+          "not": {
+            "enum": [
+              "prod",
+              "production"
+            ]
+          },
+          "pattern": "^[a-z][a-z0-9_-]{0,63}$",
           "title": "Environment",
           "type": "string"
+        },
+        "first_message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Message"
         },
         "prompt": {
           "anyOf": [

@@ -24,7 +24,7 @@ def definition(case: Case, target: HostedTarget, turns: int) -> dict:
         "simulation_scenario": case.behavior,
         "simulation_max_turns": turns,
         "success_conditions": case.expectations,
-        "dynamic_variables": case.dynamic_variables,
+        "dynamic_variables": target.dynamic_variables | case.dynamic_variables,
         "environment": target.environment,
         "simulation_environment": target.environment,
         "tool_mock_config": {"mocking_strategy": "all", "fallback_strategy": "raise_error"},
@@ -83,8 +83,14 @@ def simulate(case: Case, target: HostedTarget, turns: int, timeout: int, prompt:
             body: dict = {"tests": [{"test_id": test_id}]}
             if target.branch_id:
                 body["branch_id"] = target.branch_id
+            overrides: dict = {}
             if prompt:
-                body["agent_config_override"] = {"conversation_config": {"agent": {"prompt": {"prompt": prompt}}}}
+                overrides["prompt"] = {"prompt": prompt}
+            greeting = case.first_message if case.first_message is not None else target.first_message
+            if greeting is not None:
+                overrides["first_message"] = greeting
+            if overrides:
+                body["agent_config_override"] = {"conversation_config": {"agent": overrides}}
             batch = request("POST", f"agents/{agent_id}/run-tests", json=body)
             invocation = identifier.validate_python(batch["id"])
             while True:

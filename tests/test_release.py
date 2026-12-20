@@ -34,7 +34,7 @@ def test_schemas_cover_starters():
         schema = json.loads((root / "schemas" / f"{kind}-v1.schema.json").read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         validator = Draft202012Validator(schema)
-        for directory in [root / "src/voicekit/demo", root / "examples/elevenlabs", root / "examples/compare"]:
+        for directory in [root / "src/voicekit/demo", *(root / "examples").glob("*/")]:
             files = [directory / "voicekit.yaml"] if kind == "voicekit" else (directory / "scenarios").glob("*.yaml")
             for file in files:
                 validator.validate(yaml.safe_load(file.read_text(encoding="utf-8")))
@@ -78,6 +78,9 @@ def test_rejects_invalid_inputs(demo, field):
 
 def test_hosted_preflight_and_tool_exchange(demo, monkeypatch, capsys):
     Path("voicekit.yaml").write_text("environments:\n  ai: {provider: openai, model: gpt-4.1-mini}\n")
+    Path("support.txt").write_text("Use the lookup tool.")
+    with Path("scenarios/existing.yaml").open("a") as scenario:
+        scenario.write("prompt: support.txt\n")
     monkeypatch.delenv("OPENAI_TEST_API_KEY", raising=False)
     assert main(["validate"]) == 0
     assert main(["doctor"]) == 2
@@ -88,6 +91,7 @@ def test_hosted_preflight_and_tool_exchange(demo, monkeypatch, capsys):
         assert req.url.host == "api.openai.com"
         assert req.headers["authorization"] == "Bearer synthetic"
         payload = json.loads(req.content)
+        assert payload["messages"][0] == {"role": "system", "content": "Use the lookup tool."}
         requests.append(payload)
         if len(requests) == 1:
             assert payload["tools"][0]["function"]["name"] == "lookup"

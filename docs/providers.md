@@ -14,7 +14,12 @@ This verifies saved evidence, not today's model, mock behavior or database. See 
 ## ElevenLabs (experimental)
 
 Use a dedicated test workspace with production integrations, transfers, workflows and lifecycle hooks
-disabled. Choose the configured `environment` (`development`, `sandbox`, `staging`, `qa` or `test`).
+disabled. Set `environment` to the exact provider environment name, such as `stage` or `preview-42`.
+Use 1–64 lowercase letters, digits, underscores or hyphens, starting with a letter. VoiceKit rejects
+`prod` and `production`. The profile name used by `--env` is independent of this value.
+VoiceKit passes the name through unchanged. Offline validation cannot check that the environment
+exists. Verify every binding before a live run because [missing environment values can fall back
+to production](https://elevenlabs.io/docs/eleven-agents/integrate/environment-variables).
 The agent ID and key come from `agent_id_env` and `api_key_env` (defaults `ELEVENLABS_TEST_AGENT_ID`
 and `ELEVENLABS_TEST_API_KEY`). `branch_id` and `prompt` (path to a prompt override) are optional.
 The label `local` doesn't mean local inference. Prompts and responses may be retained by the provider.
@@ -31,6 +36,24 @@ test tool IDs via `tool_ids: {lookup: tool_example}` in the environment. Shared 
 No `client_routes` in this mode. Non-mockable operations are not sandboxed. On completion VoiceKit requests
 deletion of that temporary test, not invocation history. Check the workspace after disconnects and timeouts.
 Provider verdicts are supplemented by deterministic checks when requested.
+
+### Configure the conversation
+
+Set defaults on the environment and override them in individual scenarios. See the
+[configuration](../examples/context/voicekit.yaml) and [scenario](../examples/context/scenarios/returns.yaml)
+for a complete example. Run `voicekit validate --config examples/context/voicekit.yaml` offline.
+
+- `prompt` points to a UTF-8 text file. The scenario file replaces the environment prompt.
+- `dynamic_variables` combines the two mappings. Scenario values win for matching keys, including
+  `false` and `0`. Use synthetic strings, numbers or booleans. Names beginning with `system__` or
+  `secret__` are reserved.
+- `first_message` overrides the opening line for native simulations. Use `""` to let the caller
+  speak first. Scripted conversations start with the caller and reject this setting.
+
+Omitting a setting at both levels keeps the agent's own behavior. VoiceKit sends simulation
+overrides [for that test run](https://elevenlabs.io/docs/eleven-agents/api-reference/tests/run-tests).
+It does not update the saved agent or run an application's call initialization code. For variable
+instructions, generate synthetic prompt files before starting VoiceKit. Restart the UI after edits.
 
 ## OpenAI and local HTTP
 

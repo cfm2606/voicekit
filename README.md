@@ -73,7 +73,7 @@ Review and save it in the project, then restart the server. VoiceKit does not si
 | Target | What it exercises | Example |
 |---|---|---|
 | Replay | Deterministic assertions on a saved transcript, not a new model decision | [Demo](src/voicekit/demo/) |
-| ElevenLabs | Agent Messages with client tools, or native simulations with provider evaluation | [Greeting](examples/elevenlabs/) |
+| ElevenLabs | Agent Messages with client tools, or native simulations with provider evaluation | [Greeting](examples/elevenlabs/) · [Scenario overrides](examples/context/) |
 | OpenAI | A scripted text model and declared tools via Chat Completions | [Comparison](examples/compare/) |
 | Loopback HTTP | A local agent, including instrumented WAV tests | [Protocol](docs/providers.md) |
 

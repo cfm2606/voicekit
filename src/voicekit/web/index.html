@@ -60,6 +60,16 @@
       <label>Required tools, comma-separated<input id="called"></label>
       <label>Prohibited tools, comma-separated<input id="forbidden"></label>
       <label>Mock responses by tool (JSON)<textarea id="mocks" rows="3" placeholder="{}"></textarea></label>
+      <details id="context">
+        <summary>Agent settings for this scenario</summary>
+        <label>Prompt file relative to the configuration<input id="promptFile" placeholder="prompts/welcome.txt"></label>
+        <label>ElevenLabs dynamic variables (JSON)<textarea id="variables" rows="3" placeholder="{}"></textarea></label>
+        <div id="opening">
+          <label><input type="checkbox" id="overrideGreeting"> Override the agent’s first message</label>
+          <textarea aria-label="First message" id="greeting" rows="2" placeholder="Leave empty to let the caller speak first"></textarea>
+        </div>
+        <p>Use synthetic values only. Omitted settings inherit the environment defaults.</p>
+      </details>
       <p id="draftError" role="alert"></p>
       <button class="primary">Download YAML</button>
     </form>
@@ -72,6 +82,7 @@
       <label>Environment name<input id="envName" required></label>
       <label>Provider<select id="provider"><option>replay</option><option>elevenlabs</option><option>openai</option><option>http</option></select></label>
       <label>Provider settings (JSON)<textarea id="options" rows="9" required></textarea></label>
+      <p id="environmentHint" hidden>Set “environment” to the exact test environment name. Missing provider values can fall back to production. Optional settings include prompt, dynamic_variables and first_message for simulations.</p>
       <p>Replace voicekit.yaml with the download and restart the server to apply changes.</p>
       <p id="profileError" role="alert"></p>
       <button class="primary">Download configuration</button>
