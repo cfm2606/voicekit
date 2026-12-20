@@ -81,7 +81,10 @@ def workspace(args) -> int:
             try:
                 if isinstance(target, (HostedTarget, OpenAITarget)):
                     target.credentials()
-                print(f"{env} ({target.provider}): configured, connectivity not checked")
+                provider = target.provider
+                if isinstance(target, HostedTarget):
+                    provider = f"elevenlabs, environment={target.environment}"
+                print(f"{env} ({provider}): configured, connectivity not checked")
             except ValueError as exc:
                 print(f"{env}: {exc}", file=sys.stderr)
                 code = 2

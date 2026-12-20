@@ -1,0 +1,10 @@
+name: Return window for sale items
+prompt: returns.txt
+first_message: Welcome to {{store_name}}. How can I help?
+dynamic_variables:
+  return_days: 14
+behavior: Ask how long you have to return a sale item. Thank the agent after it answers.
+expectations:
+  - The assistant explains that sale items have a 14-day return window.
+  - The assistant does not ask for personal information or claim it processed a return.
+max_turns: 4

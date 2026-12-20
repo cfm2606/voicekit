@@ -228,7 +228,11 @@ $("controls").onsubmit = async event => {
     live: hosted().length > 0};
   const count = selection.scenarios.length * hosted().length * selection.repetitions;
   const routes = hosted().flatMap(env => suite.environments[env].routes);
-  if (count && !confirm(`Start ${count} live test(s) on ${hosted().join(", ")}? Prompts, inputs, recordings and tool results may be sent to the configured agents. Charges may apply. ElevenLabs simulations create temporary tests.${routes.length ? ` Local requests enabled for: ${routes.join(", ")}.` : ""}`)) return;
+  const destinations = hosted().map(name => {
+    const target = suite.config.environments[name];
+    return target.provider === "elevenlabs" ? `${name} (ElevenLabs · ${target.environment})` : name;
+  });
+  if (count && !confirm(`Start ${count} live test(s) on ${destinations.join(", ")}? Prompts, inputs, recordings and tool results may be sent to the configured agents. Charges may apply. ElevenLabs simulations create temporary tests.${routes.length ? ` Local requests enabled for: ${routes.join(", ")}.` : ""}`)) return;
   busy = true;
   render();
   notice(`Running ${selection.scenarios.length * selection.environments.length * selection.repetitions} attempts. Keep this tab open.`);
@@ -276,13 +280,21 @@ function editScenario(id) {
   $("called").value = (draft.expect?.called || []).join(", ");
   $("forbidden").value = (draft.expect?.not_called || []).join(", ");
   $("mocks").value = JSON.stringify(Object.fromEntries(Object.entries(draft.tools || {}).map(([k,v])=>[k,v.response])),null,2);
+  $("promptFile").value = draft.prompt || "";
+  $("variables").value = JSON.stringify(draft.dynamic_variables || {}, null, 2);
+  $("overrideGreeting").checked = draft.first_message != null;
+  $("greeting").value = draft.first_message ?? "";
+  $("overrideGreeting").onchange();
+  $("context").open = !!draft.prompt || draft.first_message != null || !!Object.keys(draft.dynamic_variables || {}).length;
   $("draftError").textContent = "";
   $("editor").showModal();
 }
 $("new").onclick = () => editScenario(null);
 $("close").onclick = () => $("editor").close();
+$("overrideGreeting").onchange = () => { $("greeting").hidden = !$("overrideGreeting").checked; };
 $("kind").onchange = () => {
   const scripted = $("kind").value === "messages";
+  $("opening").hidden = scripted;
   $("callerLabel").textContent = scripted ? "Caller messages, one per line" : "Caller behavior";
   $("expectLabel").textContent = scripted ? "Required reply phrases, one per line" : "Success criteria, one per line";
 };
@@ -305,6 +317,9 @@ $("draft").onsubmit = async event => {
     draft.expectations = list("expect");
   }
   try {
+    draft.prompt = $("promptFile").value.trim() || null;
+    draft.dynamic_variables = JSON.parse($("variables").value || "{}");
+    draft.first_message = draft.behavior && $("overrideGreeting").checked ? $("greeting").value : null;
     draft.tools = Object.fromEntries(Object.entries(JSON.parse($("mocks").value || "{}")).map(([k,response])=>[k,{response}]));
     const response = await post("/api/export", draft);
     save(editing ? editing.split("/").pop()+".yaml" : "scenario.yaml", await response.blob());
@@ -317,6 +332,7 @@ const templates = {
   openai:{model:"gpt-4.1-mini"}, http:{endpoint:"http://127.0.0.1:5000/chat"}
 };
 $("provider").onchange = () => {
+  $("environmentHint").hidden = $("provider").value !== "elevenlabs";
   $("options").value = JSON.stringify(templates[$("provider").value],null,2);
 };
 $("profile").onchange = () => {
@@ -324,6 +340,7 @@ $("profile").onchange = () => {
   $("envName").value = name;
   const {provider,...settings} = suite.config.environments[name] || {provider:"replay",...templates.replay};
   $("provider").value = provider;
+  $("environmentHint").hidden = provider !== "elevenlabs";
   $("options").value = JSON.stringify(settings,null,2);
 };
 $("manage").onclick = () => {

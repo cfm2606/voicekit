@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Support custom non-production ElevenLabs environment names and shared dynamic variables.
+- Override prompt files per scenario and set opening messages for ElevenLabs simulations in YAML or the browser.
+
 ## 0.1.0a1 — initial alpha
 
 - One YAML v1 runner for the CLI and browser, with an offline comparison demo.

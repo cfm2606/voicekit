@@ -53,6 +53,11 @@ allow at most 16 tool calls. Defaults are shown above.
 `max_turns`, `dynamic_variables` (ElevenLabs scalars), `parameters` (tool JSON schemas for chat),
 `audio`, `tools` and `expect` are documented here and in the [provider guide](providers.md).
 
+- `prompt` overrides the environment prompt for ElevenLabs, OpenAI and loopback HTTP. Use a
+  nonempty UTF-8 file inside the configuration directory and a relative path. Replay uses saved text.
+- `dynamic_variables` and `first_message` (ElevenLabs simulations only for the latter)
+  override [environment settings](providers.md#configure-the-conversation). In the scenario editor,
+  open **Agent settings for this scenario** to change these fields. Only use synthetic inputs.
 - `caller`: ordered list of user messages. Supply a deterministic check or audio test.
 - `behavior`: a simulated caller description; supply 1–30 natural-language `expectations`.
 - `tools.NAME.response`: static JSON value returned on every request. Not a real side effect.

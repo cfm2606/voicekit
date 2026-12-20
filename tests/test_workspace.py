@@ -141,6 +141,103 @@ def test_live_requires_server_and_browser_approval(hosted, monkeypatch):
     assert main(["run", "existing", "--live"]) == 2
 
 
+@pytest.mark.parametrize("env", ["prod", "production", "PROD", "bad name", "qa/other", "a" * 65])
+def test_reject_invalid_hosted_environment(hosted, env):
+    CONFIG.write_text(CONFIG.read_text().replace("development", env))
+    assert main(["validate"]) == 2
+
+
+def test_doctor_shows_exact_environment_without_credentials(hosted, capsys):
+    CONFIG.write_text(CONFIG.read_text().replace("development", "stage"))
+    assert main(["doctor"]) == 0
+    output = capsys.readouterr().out
+    assert "local (elevenlabs, environment=stage)" in output
+    assert "synthetic" not in output and "agent_example" not in output
+
+
+@pytest.mark.parametrize("variable", ["secret__token", "system__id"])
+def test_reserved_variables_rejected_in_both_scopes(hosted, variable):
+    with client(hosted) as web:
+        data = web.get("/api/suite").json()
+        case = data["scenarios"]["existing"]
+        case["dynamic_variables"] = {variable: "test"}
+        assert web.post("/api/export", headers=HEADERS, json=case).status_code == 422
+        config = data["config"]
+        config["environments"]["local"]["dynamic_variables"] = {variable: "test"}
+        assert web.post("/api/config", headers=HEADERS, json=config).status_code == 422
+
+
+def test_scripted_first_message_rejected(hosted):
+    case = Path("scenarios/booking.yaml")
+    original = case.read_text()
+    case.write_text(original + "first_message: Hello\n")
+    assert main(["validate", "booking"]) == 2
+    case.write_text(original)
+    CONFIG.write_text(CONFIG.read_text() + "    first_message: Hello\n")
+    assert main(["validate", "booking"]) == 2
+    assert main(["validate", "existing"]) == 0
+
+
+def test_simulation_context_isolated_per_scenario(hosted, monkeypatch):
+    CONFIG.write_text(
+        CONFIG.read_text().replace("development", "stage")
+        + """    branch_id: branch_preview
+    first_message: Welcome
+    dynamic_variables: {region: west, priority: true}
+"""
+    )
+    Path("custom.txt").write_text("Only this scenario")
+    Path("scenarios/custom.yaml").write_text("""name: Custom
+behavior: Ask about support
+expectations: [Explains available options]
+first_message: ""
+prompt: custom.txt
+dynamic_variables: {priority: false, count: 0}
+""")
+    definitions, overrides = [], []
+
+    def handle(_, request):
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        body = json.loads(request.content)
+        if request.url.path.endswith("/agent-testing/create"):
+            definitions.append(body)
+            return httpx.Response(200, json={"id": "test_one"})
+        assert request.url.path.endswith("/run-tests")
+        assert body["branch_id"] == "branch_preview"
+        overrides.append(body["agent_config_override"]["conversation_config"]["agent"])
+        tool = {"tool_name": "lookup", "params_as_json": "{}", "tool_has_been_called": True}
+        run = {
+            "test_id": "test_one",
+            "agent_id": "agent_example",
+            "status": "passed",
+            "agent_responses": [{"role": "agent", "message": "Hello", "tool_calls": [tool]}],
+        }
+        return httpx.Response(200, json={"id": "batch", "test_runs": [run]})
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    with client(Suite(CONFIG), live=True) as web:
+        assert "Only this scenario" not in web.get("/api/suite").text
+        selection = {**SELECT, "live": True, "scenarios": ["custom", "existing"]}
+        results = web.post("/api/runs", headers=HEADERS, json=selection).json()
+        assert [item["status"] for item in results] == ["passed", "passed"]
+    assert all(d["environment"] == d["simulation_environment"] == "stage" for d in definitions)
+    assert definitions[0]["dynamic_variables"] == {"region": "west", "priority": False, "count": 0}
+    assert definitions[1]["dynamic_variables"] == {"region": "west", "priority": True}
+    assert overrides == [
+        {"prompt": {"prompt": "Only this scenario"}, "first_message": ""},
+        {"prompt": {"prompt": "Uncommitted prompt"}, "first_message": "Welcome"},
+    ]
+
+
+@pytest.mark.parametrize("filename", ["../outside.txt", "missing.txt", "blank.txt"])
+def test_scenario_prompt_must_be_readable_and_local(hosted, filename):
+    Path("blank.txt").write_text("  ")
+    with Path("scenarios/existing.yaml").open("a") as f:
+        f.write(f"prompt: {filename}\n")
+    assert main(["validate"]) == 2
+
+
 @pytest.mark.parametrize("outcome", ["passed", "failed", "invalid", "missing-tool", "cleanup-error"])
 def test_native_simulation_lifecycle(hosted, monkeypatch, outcome):
     requests = []
@@ -190,12 +287,16 @@ def test_native_simulation_lifecycle(hosted, monkeypatch, outcome):
 
 @pytest.mark.parametrize("use_route", [True, False])
 def test_scripted_client_tools(hosted, monkeypatch, use_route):
+    CONFIG.write_text(
+        CONFIG.read_text().replace("development", "preview-42") + "    dynamic_variables: {region: west, locale: en}\n"
+    )
     if use_route:
         with CONFIG.open("a") as f:
             f.write("    client_routes: {lookup: 'http://127.0.0.1:5000/test/lookup'}\n")
     path = Path("scenarios/existing.yaml")
     path.write_text(
-        "name: Scripted\ncaller: [Hello]\nexpect: {called: [lookup], reply_contains: [found]}\n"
+        "name: Scripted\ncaller: [Hello]\ndynamic_variables: {locale: es}\n"
+        "expect: {called: [lookup], reply_contains: [found]}\n"
         + ("" if use_route else "tools: {lookup: {response: {status: found}}}\n")
     )
     local = []
@@ -215,6 +316,9 @@ def test_scripted_client_tools(hosted, monkeypatch, use_route):
                 json={"agent_id": "agent_example", "conversation_config": {"agent": {"prompt": {"tools": [tool]}}}},
             )
         if path == "conversations":
+            payload = json.loads(request.content)
+            assert payload["environment"] == "preview-42"
+            assert payload["dynamic_variables"] == {"region": "west", "locale": "es"}
             return httpx.Response(200, json={"conversation_id": "conv"})
         assert path == "conversations/conv/messages"
         message = json.loads(request.content)["input"][0]

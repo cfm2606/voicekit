@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import Field, JsonValue, StringConstraints, TypeAdapter, ValidationError, model_validator
+from pydantic import AfterValidator, Field, JsonValue, StringConstraints, TypeAdapter, ValidationError, model_validator
 
 from .audio import Audio, prepare
 from .models import Conversation, Model, Name, ScenarioId, Text
-from .providers.elevenlabs import Identifier
+from .providers.elevenlabs import Identifier, TestEnvironment
 from .yaml_loader import ScenarioLoader
 
 Repetitions = Annotated[int, Field(ge=1, le=10)]
@@ -51,13 +51,24 @@ class HttpTarget(ScriptedTarget):
     endpoint: Route
 
 
+def _variable_name(name: str) -> str:
+    if name.startswith(("secret__", "system__")):
+        raise ValueError("Reserved variable")
+    return name
+
+
+DynamicVariables = dict[Annotated[Name, AfterValidator(_variable_name)], str | int | float | bool]
+
+
 class HostedTarget(ScriptedTarget):
     provider: Literal["elevenlabs"]
     agent_id_env: Variable = "ELEVENLABS_TEST_AGENT_ID"
     api_key_env: Variable = "ELEVENLABS_TEST_API_KEY"
-    environment: Literal["development", "staging", "sandbox", "qa", "test"]
+    environment: TestEnvironment
     branch_id: Identifier | None = None
     tool_ids: dict[Name, Identifier] = {}
+    dynamic_variables: DynamicVariables = {}
+    first_message: str | None = None
 
     def credentials(self) -> tuple[str, str]:
         agent_id = os.getenv(self.agent_id_env, "")
@@ -108,7 +119,9 @@ class Case(Model):
     tools: dict[Name, Mock] = {}
     parameters: dict[Name, dict[str, JsonValue]] = {}
     audio: Audio | None = None
-    dynamic_variables: dict[Name, str | int | float | bool] = {}
+    prompt: Text | None = None
+    dynamic_variables: DynamicVariables = {}
+    first_message: str | None = None
 
     @model_validator(mode="after")
     def validate_mode(self):
@@ -122,8 +135,8 @@ class Case(Model):
             raise ValueError("Add at least one expectation")
         if (set(self.expect.called) | self.expect.arguments.keys()) & set(self.expect.not_called):
             raise ValueError("A tool cannot be required and prohibited")
-        if any(name.startswith(("secret__", "system__")) for name in self.dynamic_variables):
-            raise ValueError("Reserved variable")
+        if self.first_message is not None and not self.behavior:
+            raise ValueError("first_message requires a simulated caller")
         return self
 
 
@@ -170,17 +183,32 @@ class Suite:
             raise ValueError(f"No .yaml scenarios found in {self.config.scenarios}")
         self.replays: dict[str, dict[str, list[Line]]] = {}
         self.prompts: dict[str, str] = {}
+        for name, case in self.cases.items():
+            if case.prompt:
+                path = (self.root / case.prompt).resolve()
+                if Path(case.prompt).is_absolute() or not path.is_relative_to(self.root):
+                    raise ValueError(f"Scenario prompt for {name} must be inside the configuration directory")
+                self._load_prompt(case.prompt, name)
         for name, target in self.config.environments.items():
             if isinstance(target, ReplayTarget):
                 self.replays[name] = read_yaml(self.root / target.file, dict[ScenarioId, list[Line]])
             elif target.prompt:
-                try:
-                    prompt = (self.root / target.prompt).read_text(encoding="utf-8").strip()
-                    if not prompt:
-                        raise ValueError
-                    self.prompts[name] = prompt
-                except (OSError, ValueError):
-                    raise ValueError(f"Missing or empty prompt for {name}") from None
+                self._load_prompt(target.prompt, name)
+
+    def _load_prompt(self, filename: str, name: str) -> None:
+        if filename in self.prompts:
+            return
+        try:
+            prompt = (self.root / filename).read_text(encoding="utf-8").strip()
+            if not prompt:
+                raise ValueError
+            self.prompts[filename] = prompt
+        except (OSError, ValueError):
+            raise ValueError(f"Missing or empty prompt for {name}") from None
+
+    def prompt_for(self, case: Case, target: ScriptedTarget) -> str | None:
+        filename = case.prompt or target.prompt
+        return self.prompts[filename] if filename else None
 
     def select(self, selector: str | None) -> list[str]:
         if selector is None:
@@ -208,6 +236,8 @@ class Suite:
                     target.credentials()
             for name in selection.scenarios:
                 case = self.cases[name]
+                if isinstance(target, HostedTarget) and target.first_message is not None and case.caller:
+                    raise ValueError(f"{environment}/{name}: first_message requires a simulated caller")
                 if case.audio:
                     if not isinstance(target, HttpTarget):
                         raise ValueError(f"{environment}/{name}: recorded audio requires an HTTP audio agent")

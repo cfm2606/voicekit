@@ -61,7 +61,7 @@ def check(case: Case, lines: list[Line]) -> Iterator[Verdict]:
 
 def messages(suite: Suite, case: Case, target: HostedTarget | OpenAITarget | HttpTarget, turns: int, result: Result):
     timeout = suite.config.defaults.timeout
-    prompt = suite.prompts.get(result.environment)
+    prompt = suite.prompt_for(case, target)
     session = Session()
     deadline = time.monotonic() + timeout
     caller = case.caller or []
@@ -86,7 +86,7 @@ def messages(suite: Suite, case: Case, target: HostedTarget | OpenAITarget | Htt
             environment=target.environment,
             branch_id=target.branch_id,
             prompt=prompt,
-            dynamic_variables=case.dynamic_variables,
+            dynamic_variables=target.dynamic_variables | case.dynamic_variables,
             max_turns=turns,
             timeout=timeout,
         )
@@ -123,7 +123,7 @@ def execute(suite: Suite, selection: Selection, *, allow_live: bool) -> Iterator
                     if isinstance(target, ReplayTarget):
                         result.transcript = suite.replays[env][name]
                     elif isinstance(target, HostedTarget) and case.behavior:
-                        simulation = simulate(case, target, turns, defaults.timeout, suite.prompts.get(env))
+                        simulation = simulate(case, target, turns, defaults.timeout, suite.prompt_for(case, target))
                         result.transcript = simulation.transcript
                         result.reason = simulation.reason
                         result.checks.append(Verdict(label="ElevenLabs success criteria", passed=simulation.passed))

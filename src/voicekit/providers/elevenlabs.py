@@ -9,13 +9,28 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 
 from ..models import Agent, Caller, End, Event, Name, ToolCall
 from ..runner import ReplayError, Session
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,256}$")]
 BASE = "https://api.elevenlabs.io/v1/convai/"
+_PRODUCTION_NAMES = ("prod", "production")
+
+
+def _test_environment(value: str) -> str:
+    if value in _PRODUCTION_NAMES:
+        raise ValueError("Use a non-production ElevenLabs environment")
+    return value
+
+
+TestEnvironment = Annotated[
+    str,
+    StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,63}$"),
+    AfterValidator(_test_environment),
+    Field(json_schema_extra={"not": {"enum": list(_PRODUCTION_NAMES)}}),
+]
 
 
 class ElevenLabsError(ReplayError):
@@ -26,7 +41,7 @@ class _Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False, hide_input_in_errors=True)
     agent_id: Identifier
     branch_id: Identifier | None = None
-    environment: str = Field(default="development", pattern=r"^[a-z][a-z0-9_-]{0,63}$")
+    environment: TestEnvironment = "development"
     dynamic_variables: dict[str, str | int | float | bool] = Field(default_factory=dict, repr=False)
     prompt: str | None = Field(default=None, min_length=1, repr=False)
     llm: str | None = None
@@ -103,8 +118,6 @@ class ElevenLabs:
             self.settings = _Settings.model_validate(profile)
         except ValidationError:
             raise ElevenLabsError("Invalid ElevenLabs profile; use a test agent ID and supported settings") from None
-        if self.settings.environment in {"production", "prod"}:
-            raise ElevenLabsError("Use a non-production ElevenLabs test environment")
         if any(name.startswith(("secret__", "system__")) for name in self.settings.dynamic_variables):
             raise ElevenLabsError("Use only synthetic, non-reserved dynamic variables")
         self._key = SecretStr(api_key) if api_key is not None else None

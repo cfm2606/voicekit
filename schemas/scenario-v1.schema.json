@@ -173,6 +173,9 @@
         },
         "expectations": {
           "maxItems": 0
+        },
+        "first_message": {
+          "type": "null"
         }
       },
       "required": [
@@ -287,6 +290,18 @@
       "title": "Expectations",
       "type": "array"
     },
+    "first_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "First Message"
+    },
     "max_turns": {
       "anyOf": [
         {
@@ -318,6 +333,19 @@
       },
       "title": "Parameters",
       "type": "object"
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prompt"
     },
     "tags": {
       "default": [],

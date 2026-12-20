@@ -1,0 +1,11 @@
+version: 1
+name: Support assistant
+environments:
+  preview:
+    provider: elevenlabs
+    # Use the exact environment name configured in the test workspace.
+    environment: stage
+    dynamic_variables:
+      store_name: Example Store
+      return_days: 30
+    first_message: How can I help today?
