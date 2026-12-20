@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `voicekit projects` to create and switch between local projects and agents, with separate
+  settings, scenarios and run histories. Save changes directly in the project library.
+- Compare attempts by environment and see prohibited tool calls highlighted in the transcript.
+  Switch projects from a compact menu on narrow screens.
 - Support custom non-production ElevenLabs environment names and shared dynamic variables.
 - Override prompt files per scenario and set opening messages for ElevenLabs simulations in YAML or the browser.
 

@@ -166,33 +166,53 @@ def read_yaml(path: Path, schema):
 
 
 class Suite:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, managed: bool = False):
         self.path = path.resolve()
-        self.root = path.resolve().parent
+        self.root = self.path.parent
+        self.managed = managed
         self.config = read_yaml(path, Config)
         self.directory = self.root / self.config.scenarios
+        if managed and (self.config.scenarios != "scenarios" or self.directory.is_symlink()):
+            raise ValueError("Project agents require a local scenarios folder")
         self.cases: dict[str, Case] = {}
         for file in sorted(self.directory.rglob("*.yaml")):
+            if managed and (file.is_symlink() or not file.resolve().is_relative_to(self.directory)):
+                raise ValueError("Scenario must be a local file")
             name = file.relative_to(self.directory).with_suffix("").as_posix()
             try:
                 TypeAdapter(ScenarioId).validate_python(name)
             except ValidationError:
                 raise ValueError(f"Use letters, numbers, dashes or underscores in scenario paths: {name}") from None
             self.cases[name] = read_yaml(file, Case)
-        if not self.cases:
+        if not self.cases and not managed:
             raise ValueError(f"No .yaml scenarios found in {self.config.scenarios}")
         self.replays: dict[str, dict[str, list[Line]]] = {}
         self.prompts: dict[str, str] = {}
-        for name, case in self.cases.items():
-            if case.prompt:
-                path = (self.root / case.prompt).resolve()
-                if Path(case.prompt).is_absolute() or not path.is_relative_to(self.root):
-                    raise ValueError(f"Scenario prompt for {name} must be inside the configuration directory")
-                self._load_prompt(case.prompt, name)
-        for name, target in self.config.environments.items():
+        for case in self.cases.values():
+            self.check_case_files(case)
+        self.check_profiles(self.config)
+
+    def _local(self, filename: str) -> Path:
+        path = (self.root / filename).resolve()
+        if Path(filename).is_absolute() or not path.is_relative_to(self.root) or not path.is_file():
+            raise ValueError("Use an existing file inside the agent directory")
+        return path
+
+    def check_case_files(self, case: Case):
+        if case.prompt:
+            self._local(case.prompt)
+            self._load_prompt(case.prompt, case.name)
+        if self.managed and case.audio:
+            self._local(case.audio.file)
+
+    def check_profiles(self, config: Config):
+        for name, target in config.environments.items():
             if isinstance(target, ReplayTarget):
-                self.replays[name] = read_yaml(self.root / target.file, dict[ScenarioId, list[Line]])
+                file = self._local(target.file) if self.managed else self.root / target.file
+                self.replays[name] = read_yaml(file, dict[ScenarioId, list[Line]])
             elif target.prompt:
+                if self.managed:
+                    self._local(target.prompt)
                 self._load_prompt(target.prompt, name)
 
     def _load_prompt(self, filename: str, name: str) -> None:

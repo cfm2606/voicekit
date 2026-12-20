@@ -10,6 +10,10 @@ private prompts, customer data or live transcripts. Rotate any credential accide
   Review changes before enabling `--live`. Never run untrusted checkouts with secrets in the environment.
 - Bind only to loopback. The UI has no user authentication and exposes scenario definitions to local
   clients. Do not share the port, proxy it to a network or run it on a shared machine.
+- `voicekit projects` enables local writes to the selected library. Use a dedicated directory and
+  review agent configuration and mock routes before starting with `--live`. Every agent uses the same
+  server process and can reference credentials from its environment. Use separate processes for
+  different trust boundaries. `voicekit serve` keeps the single-suite download-only editor.
 - Use dedicated non-production agents, accounts, databases and minimal permissions. Network approval
   is not a sandbox. Verify lifecycle hooks, tool bindings and downstream effects yourself. Providers may
   retain prompts, conversation data and tool results. See [data flow](docs/providers.md).
