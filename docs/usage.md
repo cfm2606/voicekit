@@ -14,12 +14,61 @@ prints the installed package version. Run `voicekit COMMAND --help` for flags.
 | `run --env local,staging --repeat 3` | Run each case three times per environment; compare pass rates to the first |
 | `run --failed` | Select failing/error scenario IDs from the last saved run; compare across that batch's environments unless `--env` is set |
 | `serve --port 8765` | Serve the current suite snapshot at 127.0.0.1 only; reload the browser for new history, restart for new files |
+| `projects [folder]` | Open a local project library on port 8766. Defaults to `~/voicekit-projects`. |
 
 `list`, `validate`, `doctor`, `run`, `serve` accept `--config path/to/voicekit.yaml`.
 `list`, `run` and `validate` accept selectors and `--tag`. `doctor` and `validate` default to all
 configured targets; use `--env` and a compatible subset for mixed suites.
-`run`/`serve` default to offline-only; explicitly add `--live` to permit network access.
+`run`, `serve` and `projects` default to offline use. Add `--live` to permit network access.
 The UI also asks for confirmation. Runs are sequential. Closing the tab doesn't cancel a run.
+
+## Projects and agents
+
+Run `voicekit projects` and visit [the library](http://127.0.0.1:8766). Choose **Create project**
+or the **+** next to Projects, then **Add agent**. On narrow screens, open the project menu
+beside the VoiceKit logo. Select an agent to see its environment profiles, scenario checks and
+recent runs. After a run, select a result to see the checks and conversation for that environment.
+The transcript highlights prohibited tool calls.
+
+For example, create **Support**, add **Inbound** with ElevenLabs, and choose **stage** as the
+local profile and provider environment if that is your exact test environment. Enter the branch ID
+if testing a specific branch. Store the agent ID and key in your shell or secret manager under
+the variable names shown. Use **Environments** to review these names or add a comparison profile.
+Use **New scenario** to describe the caller and success criteria.
+See [provider setup](providers.md) before enabling live runs.
+
+Add an **Offline demo** agent with the replay provider to try the bundled scenarios immediately.
+Extra replay scenarios require matching transcripts in that agent's replay files. Other providers
+start with an empty scenario folder. Each agent remains an independent suite for CLI use.
+
+```text
+~/voicekit-projects/support/
+  project.yaml
+  agents/
+    inbound/
+      voicekit.yaml
+      scenarios/
+      .voicekit/history.sqlite3
+    offline-demo/
+      voicekit.yaml
+      scenarios/
+      transcripts/
+```
+
+```sh
+voicekit validate --config ~/voicekit-projects/support/agents/inbound/voicekit.yaml
+voicekit doctor --config ~/voicekit-projects/support/agents/inbound/voicekit.yaml
+```
+
+Save buttons write the selected YAML file directly and may replace its formatting and comments.
+Keep prompts, transcripts and audio inside the agent folder. To import an existing suite, copy its
+files into a new folder such as `support/agents/returns/` in an existing project. Use lowercase
+letters, numbers and hyphens for folder IDs, `voicekit.yaml` for the config and `scenarios/` for cases.
+Refresh after external edits. Stale tabs must reload before running or saving changed configurations.
+
+Use `voicekit projects ~/another-library --port 8767` for a different folder or port. The
+`--live`, `--no-history` and `--redact` flags apply to the entire library. The web app still asks
+for confirmation before a network run.
 
 ## Configuration
 

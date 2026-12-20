@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 
@@ -8,17 +9,46 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .execution import Result, execute
+from .projects import NewAgent, Project, Projects, revision
 from .reports import Format, history, render
 from .suite import Case, Config, ReplayTarget, Selection, Suite
 
 
-def workspace(suite: Suite, *, allow_live: bool = False, persist: bool = True, redact: bool = False) -> FastAPI:
-    """A local, read-only suite snapshot. No arbitrary paths, credentials or URLs from the browser."""
+def workspace(
+    source: Suite | Projects, *, allow_live: bool = False, persist: bool = True, redact: bool = False
+) -> FastAPI:
+    """Serve one read-only suite, or an explicitly opened local project library."""
     app = FastAPI(title="VoiceKit", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     assets = Path(__file__).with_name("web")
     app.mount("/assets", StaticFiles(directory=assets))
     running = Lock()
+
+    @contextmanager
+    def exclusive():
+        if not running.acquire(blocking=False):
+            raise HTTPException(409, "A run or edit is in progress. Try again shortly.")
+        try:
+            yield
+        except FileExistsError:
+            raise HTTPException(409, "That name is already in use. Choose another name.") from None
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except OSError:
+            raise HTTPException(400, "Check the agent folder and its permissions.") from None
+        finally:
+            running.release()
+
+    def selected(request: Request, *, check_revision: bool = True) -> Suite:
+        params = request.query_params
+        if isinstance(source, Suite):
+            if "project" in params or "agent" in params:
+                raise HTTPException(400, "This server is running a single suite")
+            return source
+        suite = source.load(params.get("project", ""), params.get("agent", ""))
+        if check_revision and params.get("revision") != revision(suite):
+            raise HTTPException(409, "Agent settings or scenarios changed. Refresh before continuing.")
+        return suite
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -36,9 +66,40 @@ def workspace(suite: Suite, *, allow_live: bool = False, persist: bool = True, r
     def home():
         return FileResponse(assets / "index.html")
 
+    @app.get("/api/projects")
+    def projects():
+        return source.catalog() if isinstance(source, Projects) else None
+
+    if isinstance(source, Projects):
+        library = source
+
+        @app.post("/api/projects")
+        def create_project(project: Project):
+            with exclusive():
+                return {"project": library.create_project(project)}
+
+        @app.post("/api/agents")
+        def create_agent(project: str, spec: NewAgent):
+            with exclusive():
+                return {"project": project, "agent": library.create_agent(project, spec)}
+
+        @app.post("/api/scenario")
+        def save_case(request: Request, case: Case, scenario: str | None = None):
+            with exclusive():
+                return {"scenario": library.save_case(selected(request), case, scenario)}
+
+        @app.post("/api/settings")
+        def save_settings(request: Request, data: Config):
+            with exclusive():
+                library.save_config(selected(request), data)
+                return {"saved": True}
+
     @app.get("/api/suite")
-    def catalog():
+    def catalog(request: Request):
+        with exclusive():
+            suite = selected(request, check_revision=False)
         return {
+            "revision": revision(suite) if suite.managed else None,
             "name": suite.config.name,
             "live": allow_live,
             "repetitions": suite.config.defaults.repetitions,
@@ -56,20 +117,15 @@ def workspace(suite: Suite, *, allow_live: bool = False, persist: bool = True, r
         }
 
     @app.post("/api/runs")
-    def run(selection: Selection) -> list[Result]:
-        if not running.acquire(blocking=False):
-            raise HTTPException(409, "Another suite is running")
-        try:
+    def run(request: Request, selection: Selection) -> list[Result]:
+        with exclusive():
+            suite = selected(request)
             results = list(execute(suite, selection, allow_live=allow_live))
             if persist:
                 history(suite, selection, results)
             if redact:
                 return [Result.model_validate(item.summary()) for item in results]
             return results
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        finally:
-            running.release()
 
     @app.post("/api/export")
     def export(case: Case):

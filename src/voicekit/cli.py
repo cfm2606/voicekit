@@ -32,8 +32,17 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("version", help="Show installed version")
     commands.add_parser("init", help="Create a YAML suite with offline examples")
     serve = commands.add_parser("serve", help="Launch the local UI")
-    serve.add_argument("--port", type=int, default=8765)
-    serve.add_argument("--redact", action="store_true", help="Hide conversation content in browser results")
+    projects = commands.add_parser("projects", help="Manage projects and agents in the local UI")
+    projects.add_argument(
+        "root",
+        type=Path,
+        nargs="?",
+        default=Path.home() / "voicekit-projects",
+        help="Library folder (default ~/voicekit-projects)",
+    )
+    for command in (serve, projects):
+        command.add_argument("--port", type=int, default=8766 if command is projects else 8765)
+        command.add_argument("--redact", action="store_true", help="Hide conversation content in browser results")
     run = commands.add_parser("run", help="Run a suite, directory or scenario")
     run.add_argument("--repeat", type=int, help="Attempts per scenario and environment (1–10)")
     run.add_argument("--failed", action="store_true", help="Select failing scenarios from the last batch")
@@ -44,7 +53,7 @@ def parser() -> argparse.ArgumentParser:
     listing = commands.add_parser("list", help="List scenario IDs and tags")
     for command in (run, serve, validate, doctor, listing):
         command.add_argument("--config", type=Path, default=Path("voicekit.yaml"))
-    for command in (run, serve):
+    for command in (run, serve, projects):
         command.add_argument(
             "--live", action="store_true", help="Allow network requests, tool effects and provider charges"
         )
@@ -58,18 +67,20 @@ def parser() -> argparse.ArgumentParser:
 
 
 def workspace(args) -> int:
-    suite = Suite(args.config)
-    targets = suite.config.environments
-    if args.command == "serve":
+    if args.command in ("serve", "projects"):
         import uvicorn
 
         from .api import workspace as create_app
+        from .projects import Projects
 
         if not 1 <= args.port <= 65535:
             raise ValueError("Port must be between 1 and 65535")
-        app = create_app(suite, allow_live=args.live, redact=args.redact, persist=not args.no_history)
+        source = Projects(args.root) if args.command == "projects" else Suite(args.config)
+        app = create_app(source, allow_live=args.live, redact=args.redact, persist=not args.no_history)
         uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False)
         return 0
+    suite = Suite(args.config)
+    targets = suite.config.environments
     environments = args.env.split(",") if getattr(args, "env", None) else list(targets)
     if not set(environments) <= targets.keys():
         raise ValueError("Unknown environment; choose from " + ", ".join(targets))

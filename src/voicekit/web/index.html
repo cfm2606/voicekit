@@ -6,59 +6,97 @@
   <title>VoiceKit · Scenario runner</title>
   <link rel="stylesheet" href="/assets/style.css">
   <script defer src="/assets/app.js"></script>
+  <script defer src="/assets/projects.js"></script>
 </head>
 <body>
-  <header>
-    <div class="wrap bar">
-      <strong class="logo"><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M3 13v6m7-13v20M17 3v16m7-10v20m7-16v6"/></svg>VoiceKit</strong>
-      <span id="suite"></span>
-      <button id="manage">Environments</button>
-      <button id="new">＋ New scenario</button>
+  <nav id="library" aria-label="Project library" hidden>
+    <div id="brand">
+      <button type="button" id="switcher" aria-controls="navigation" aria-expanded="false">Projects</button>
     </div>
-  </header>
-  <main class="wrap">
-    <div class="bar title">
-      <h1>Scenario runner</h1>
-      <select id="history" aria-label="Recent runs" hidden></select>
+    <div id="navigation">
+      <div class="bar navTitle"><h2>Projects</h2><button id="addProject" aria-label="New project" title="New project" data-icon="plus"></button></div>
+      <div id="tree"></div>
     </div>
-    <form id="controls">
-      <fieldset id="targets"><legend>Compare environments</legend></fieldset>
-      <label>Attempts<input id="repeat" type="number" min="1" max="10" required></label>
-      <button class="primary" id="run" disabled>Run scenarios</button>
+    <div id="storage" data-icon="drive">Local library</div>
+  </nav>
+  <div id="workspace">
+    <header>
+      <div class="wrap bar">
+        <strong id="logo" class="logo"><svg viewBox="0 0 36 32" aria-hidden="true"><path d="M3 13v6m7-13v20M17 3v16m7-10v20m7-16v6"/></svg>VoiceKit</strong>
+        <span id="suite"></span>
+        <button id="manage" data-icon="sliders">Environments</button>
+        <button id="new" data-icon="plus">New scenario</button>
+      </div>
+    </header>
+    <section id="welcome" class="wrap" hidden>
+      <h1 id="welcomeTitle"></h1><p id="welcomeText"></p>
+      <button class="primary" id="getStarted"></button>
+    </section>
+    <main class="wrap" id="runner">
+      <div class="bar title">
+        <h1 id="runnerTitle">Scenario runner</h1>
+        <span id="mode"></span>
+        <select id="history" aria-label="Recent runs" hidden></select>
+      </div>
+      <div class="console">
+        <form id="controls">
+          <fieldset id="targets"><legend id="environmentLabel">Compare environments</legend></fieldset>
+          <label class="attempts">Attempts<input id="repeat" type="number" min="1" max="10" required></label>
+          <button class="primary" id="run" data-icon="play" disabled><span id="runLabel">Run scenarios</span></button>
+        </form>
+        <div id="notice" role="status"></div>
+      </div>
+      <div class="workbench">
+        <section class="matrix" aria-label="Scenario selection">
+          <div class="bar heading">
+            <h2>Scenarios</h2><span id="count"></span>
+            <button id="failures" hidden>Failures only</button>
+            <select id="tag" aria-label="Filter scenarios by tag"><option value="">All tags</option></select>
+            <select id="download" aria-label="Export report" hidden>
+              <option value="">Export</option><option value="json">JSON</option><option value="html">HTML</option><option value="junit">JUnit</option>
+            </select>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead id="columns"></thead>
+              <tbody id="cases"></tbody>
+              <tfoot id="totals"></tfoot>
+            </table>
+          </div>
+        </section>
+        <aside id="inspector" aria-label="Scenario details"></aside>
+      </div>
+    </main>
+  </div>
+  <dialog id="creator">
+    <form id="createForm">
+      <div class="bar"><h2 id="createTitle"></h2><button id="cancelCreate" type="button" aria-label="Close" data-icon="close"></button></div>
+      <label><span id="createNameLabel"></span><input id="createName" maxlength="80" required></label>
+      <div id="agentFields">
+        <label>Provider<select id="agentProvider">
+          <option value="elevenlabs">ElevenLabs</option><option value="replay">Offline replay · demo</option>
+          <option value="openai">OpenAI</option><option value="http">Local HTTP</option>
+        </select></label>
+        <label id="profileLabel">Local profile name<input id="agentProfile" value="stage"></label>
+        <div id="agentOptions"></div>
+        <p id="agentNote"></p>
+      </div>
+      <p id="createError" role="alert"></p>
+      <button class="primary" id="createSubmit"></button>
     </form>
-    <p id="notice" role="status"></p>
-    <div class="workbench">
-      <section class="matrix" aria-label="Scenario selection">
-        <div class="bar heading">
-          <h2>Scenarios <span id="count"></span></h2>
-          <button id="failures" hidden>Failures only</button>
-          <select id="tag" aria-label="Filter scenarios by tag"><option value="">All tags</option></select>
-          <select id="download" aria-label="Export report" hidden>
-            <option value="">Export…</option><option value="json">JSON</option><option value="html">HTML</option><option value="junit">JUnit</option>
-          </select>
-        </div>
-        <div class="scroll">
-          <table>
-            <thead id="columns"></thead>
-            <tbody id="cases"></tbody>
-            <tfoot id="totals"></tfoot>
-          </table>
-        </div>
-      </section>
-      <aside id="inspector" aria-label="Scenario details"></aside>
-    </div>
-  </main>
+  </dialog>
   <dialog id="editor">
     <form id="draft">
-      <div class="bar"><h2 id="editorTitle">New scenario</h2><button type="button" id="close" aria-label="Close">×</button></div>
-      <p>Download a YAML file, put it in your scenarios folder, then restart VoiceKit.</p>
-      <label>Scenario name<input id="name" required placeholder="Confirm an existing appointment"></label>
-      <label>Tags, comma-separated<input id="tags"></label>
+      <div class="bar"><h2 id="editorTitle">New scenario</h2><button type="button" id="close" aria-label="Close" data-icon="close"></button></div>
+      <p id="draftHint">Save the download in your scenarios folder and restart VoiceKit.</p>
+      <div class="fields"><label>Scenario name<input id="name" required placeholder="Confirm an existing appointment"></label>
+      <label>Tags, comma-separated<input id="tags" placeholder="support, billing"></label></div>
       <label>Conversation<select id="kind"><option value="simulation">Simulated caller · ElevenLabs</option><option value="messages">Scripted messages</option></select></label>
       <label><span id="callerLabel">Caller behavior</span><textarea required id="caller" rows="4"></textarea></label>
       <label><span id="expectLabel">Success criteria, one per line</span><textarea id="expect" rows="3"></textarea></label>
-      <label>Required tools, comma-separated<input id="called"></label>
-      <label>Prohibited tools, comma-separated<input id="forbidden"></label>
+      <div class="fields"><label>Required tools<input id="called"></label>
+      <label>Prohibited tools<input id="forbidden"></label></div>
+      <p>Separate tool names with commas</p>
       <label>Mock responses by tool (JSON)<textarea id="mocks" rows="3" placeholder="{}"></textarea></label>
       <details id="context">
         <summary>Agent settings for this scenario</summary>
@@ -76,14 +114,14 @@
   </dialog>
   <dialog id="settings">
     <form id="profiles">
-      <div class="bar"><h2>Environments</h2><button type="button" id="dismiss" aria-label="Close">×</button></div>
-      <p>Edit profiles for your next launch. Use environment variable names, never credentials.</p>
+      <div class="bar"><h2>Environments</h2><button type="button" id="dismiss" aria-label="Close" data-icon="close"></button></div>
+      <p id="profileHint">Edit profiles for your next launch. Use environment variable names, never credentials.</p>
       <label>Profile<select id="profile"></select></label>
-      <label>Environment name<input id="envName" required></label>
-      <label>Provider<select id="provider"><option>replay</option><option>elevenlabs</option><option>openai</option><option>http</option></select></label>
+      <div class="fields"><label>Profile name<input id="envName" required></label>
+      <label>Provider<select id="provider"><option>replay</option><option>elevenlabs</option><option>openai</option><option>http</option></select></label></div>
       <label>Provider settings (JSON)<textarea id="options" rows="9" required></textarea></label>
-      <p id="environmentHint" hidden>Set “environment” to the exact test environment name. Missing provider values can fall back to production. Optional settings include prompt, dynamic_variables and first_message for simulations.</p>
-      <p>Replace voicekit.yaml with the download and restart the server to apply changes.</p>
+      <p id="environmentHint" hidden>Use the exact test environment name. Missing values can fall back to production.</p>
+      <p id="configHint">Replace voicekit.yaml with the download and restart the server to apply changes.</p>
       <p id="profileError" role="alert"></p>
       <button class="primary">Download configuration</button>
     </form>

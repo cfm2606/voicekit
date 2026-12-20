@@ -1,114 +1,246 @@
 :root {
-  --ink: #142d39;
-  --muted: #5b6e79;
-  --line: #d9e2e5;
-  --green: #086555;
-  --mint: #e4f5ee;
-  --red: #a6372c;
-  --rose: #ffede9;
+  --ink: #182325;
+  --text: #445155;
+  --muted: #606e72;
+  --page: #f6f7f7;
+  --line: #dfe4e4;
+  --edge: #cdd4d4;
+  --accent: #086555;
+  --mint: #eaf5f1;
+  --fail: #a3342c;
+  --rose: #fff0ee;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  font: 400 15px/1.5 "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
-  background: #f4f7f8;
-  font: 15px/1.5 "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--page);
 }
 * {box-sizing: border-box}
+[hidden] {display: none !important}
 body, h1, h2, h3, p, fieldset, legend {margin: 0; padding: 0}
-button, input, select, textarea {font: inherit; color: inherit; accent-color: var(--green)}
-button, input:not([type=checkbox]), select, textarea {
-  background: white; border: 1px solid #cbd7db; padding: 8px 13px; border-radius: 7px;
+h1, h2, h3, strong, b, th {font-weight: 600}
+h1 {font-size: clamp(28px, 2.4vw, 36px); line-height: 1.2; letter-spacing: -.02em; font-weight: 500}
+h2 {font-size: 18px; line-height: 24px}
+h3 {font-size: 14px; line-height: 20px; margin: 24px 0 8px}
+small {font-size: 12px; line-height: 16px; color: var(--muted)}
+code, #options, #variables, #mocks {font: 13px/20px var(--mono)}
+.srOnly {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+.icon {width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round}
+button, input, textarea, select {font: inherit; color: inherit; accent-color: var(--accent)}
+button, select, textarea, input:not([type=checkbox]) {
+  background: white; border: 1px solid var(--edge); border-radius: 8px; min-height: 36px;
+  max-width: 100%; padding: 6px 12px; font-size: 14px; line-height: 20px;
 }
-input[type=checkbox] {width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer}
-button, select {font-size: 14px; font-weight: 600; cursor: pointer}
-button:hover:not(:disabled) {border-color: var(--green); color: var(--green)}
-:focus-visible {outline: 3px solid #278ed3; outline-offset: 2px}
-button:disabled {cursor: default; opacity: .55}
-.primary {color: white; background: var(--green); border-color: var(--green); padding: 11px 22px}
-.primary:hover:not(:disabled) {color: white; background: #05483c}
-.wrap {width: min(1376px, 92%); margin: auto}
-.bar {display: flex; align-items: center; gap: 12px; flex-wrap: wrap}
+button, select, summary {cursor: pointer; font-weight: 500}
+button, .bar, .logo, #suite, #mode, #notice, #storage, .tabs {display: flex; align-items: center; gap: 8px}
+button {justify-content: center}
+select {padding-right: 8px}
+button:hover:not(:disabled), select:hover:not(:disabled) {background: var(--page); border-color: #adb9b9}
+input[type=checkbox] {width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer; flex: none}
+:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px}
+:disabled {cursor: default}
+button:disabled, .primary:disabled {color: var(--muted); background: #edf0f0; border-color: var(--line)}
+.primary {background: var(--accent); color: white; border-color: var(--accent); font-weight: 600; padding: 8px 16px; min-height: 40px}
+.primary:hover:not(:disabled) {background: #064e43; border-color: #064e43}
+.bar {flex-wrap: wrap}
+.wrap {width: 100%; max-width: 1504px; margin-inline: auto; padding-inline: 32px}
+#workspace {min-width: 0}
 header {background: white; border-bottom: 1px solid var(--line)}
-header .bar {min-height: 74px}
-.logo {display: flex; gap: 8px; align-items: center; font-size: 22px; letter-spacing: -1px}
-svg {width: 34px; stroke: var(--green); stroke-linecap: round; stroke-width: 4}
-#suite {border-left: 1px solid var(--line); padding-left: 20px; margin-left: 8px; color: var(--muted)}
-#manage, #history, #close {margin-left: auto}
-.heading select {font-size: 13px; padding: 6px 8px; max-width: 130px}
-#history {max-width: 100%}
-.regression {color: var(--red); font-weight: 600}
-#edit {margin-left: auto; font-size: 13px; padding: 5px 9px}
-#profileError {color: var(--red); margin-bottom: 12px}
-.title {margin: 32px 0 20px}
-h1 {font-size: clamp(27px, 3vw, 36px); line-height: 1.25; letter-spacing: -1.35px}
-h2 {font-size: 19px; letter-spacing: -.5px; margin-right: auto}
-h3 {font-size: 15px; margin: 24px 0 9px}
-#controls {display: flex; gap: 20px; flex-wrap: wrap; align-items: end}
-fieldset {border: none; display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto; min-width: 0}
-legend, label {font-size: 13px; font-weight: 600; color: var(--muted)}
-fieldset label {
-  display: flex; gap: 9px; font-size: 15px; height: 45px; align-items: center; cursor: pointer;
-  padding: 0 14px; background: white; border-radius: 7px; border: 1px solid var(--line); margin-top: 5px;
-}
-fieldset label:has(:checked) {color: var(--green); border-color: var(--green); background: var(--mint)}
-small {font-weight: 500; color: var(--muted); font-size: 12px}
-#repeat {display: block; width: 80px; height: 45px; color: var(--ink); margin-top: 5px; font-size: 15px}
-#run {min-width: 195px; height: 45px}
-#notice, #draftError {font-size: 14px; margin: 15px 0 22px; color: var(--muted)}
-#notice.error, #draftError {color: var(--red)}
-.workbench {display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(340px, 1fr); border: 1px solid var(--line);
-  background: white; border-radius: 13px; margin-bottom: 44px; overflow: hidden}
-.matrix {min-width: 0}
-.heading {padding: 19px 22px; min-height: 75px}
-.heading button, .tabs button {font-size: 13px; padding: 6px 9px}
-#count {font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px}
-.scroll {overflow: auto}
+header .bar {min-height: 64px; padding-block: 12px}
+.logo {font-size: 20px; line-height: 24px; letter-spacing: -.02em}
+.logo svg {width: 28px; stroke: var(--accent); stroke-linecap: round; stroke-width: 4}
+#suite {font-size: 14px; font-weight: 500; color: var(--text); overflow-wrap: anywhere}
+body:not(.projects) #suite {margin-left: 12px; padding-left: 20px; border-left: 1px solid var(--line)}
+#manage, #history {margin-left: auto}
+#manage {border-color: transparent}
+#new {border-color: var(--edge)}
+.title {margin-block: 28px 20px; gap: 12px}
+#runnerTitle, #welcomeTitle {overflow-wrap: anywhere}
+#mode {font-size: 13px; color: var(--muted); gap: 4px}
+#history {font-size: 13px}
+#welcome {max-width: 560px; margin-block: 16vh 32px}
+#welcome p {font-size: 16px; color: var(--text); margin-block: 12px 24px}
+
+/* Project tree */
+.projects {display: grid; grid-template-columns: 248px minmax(0, 1fr)}
+#library {background: #182426; color: #f3f6f5; position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; padding: 0 12px}
+#brand {display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 0 12px}
+#brand svg:not(.icon) {stroke: #85ddc1}
+#switcher {display: none}
+#library button {background: transparent; color: #c6d0d0; border: none; padding: 8px}
+#library :focus-visible {outline-color: #85ddc1}
+.navTitle {border-top: 1px solid #ffffff1c; padding: 16px 4px 4px 12px}
+.navTitle h2 {font-size: 13px; color: #adbbbb; margin-right: auto; font-weight: 500}
+#library #addProject {width: 32px; min-height: 32px}
+#tree details {margin-bottom: 16px}
+#tree summary {display: flex; gap: 8px; align-items: center; min-height: 36px; padding: 4px 12px; color: #f3f6f5;
+  font-size: 14px; list-style: none; border-radius: 8px; overflow-wrap: anywhere}
+#tree summary::-webkit-details-marker {display: none}
+#tree summary .icon {transform: rotate(-90deg)}
+#tree details[open] summary .icon {transform: none}
+#tree summary small {margin-left: auto}
+#tree a {display: grid; grid-template-columns: 16px 1fr auto; align-items: center; column-gap: 8px;
+  color: #eef3f2; font-size: 14px; line-height: 20px; padding: 8px 12px; margin: 4px 0 4px 12px;
+  border-radius: 8px; text-decoration: none; overflow-wrap: anywhere}
+#tree a strong {font-weight: 500}
+#tree a small {grid-column: 2}
+#tree small, .agentCount, #storage {color: #aab9b9; font-size: 12px}
+.agentCount {grid-column: 3; grid-row: 1}
+#tree a:hover, #library button:hover, #tree summary:hover {background: #ffffff0d}
+#tree a[aria-current] {background: #ffffff12}
+#tree a[aria-current] .icon {color: #85ddc1}
+#library #tree button {font-size: 13px; margin-left: 12px; padding: 8px 12px}
+#storage {margin-top: auto; padding: 20px 12px; border-top: 1px solid #ffffff1c}
+
+/* Run controls */
+.console, .matrix, #inspector {border: 1px solid var(--line); border-radius: 16px; background: white; min-width: 0}
+.console {margin-bottom: 20px}
+#controls {display: flex; gap: 16px; align-items: end; flex-wrap: wrap; padding: 16px 20px}
+fieldset {display: flex; border: none; gap: 8px; min-width: 0; flex-wrap: wrap; margin-right: auto}
+legend, label {font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text)}
+legend {margin-bottom: 8px}
+fieldset label {display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 40px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere}
+fieldset label:has(:checked) {border-color: #a2b4b0; color: var(--ink); background: #f7f9f9}
+fieldset small {padding-left: 8px; border-left: 1px solid var(--edge)}
+#repeat {display: block; width: 80px; min-height: 40px; margin-top: 8px; color: var(--ink); font-size: 15px}
+#run {min-width: 180px}
+#notice {min-height: 40px; padding: 8px 20px; color: var(--muted); border-top: 1px solid var(--line);
+  flex-wrap: wrap; font-size: 13px; line-height: 20px; gap: 4px 8px}
+#notice code {padding: 0 4px; font-size: 12px; border-radius: 4px; background: var(--page); color: var(--text)}
+#notice.error, [role=alert] {color: var(--fail)}
+.workbench {display: grid; align-items: start; gap: 20px; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); margin-bottom: 40px}
+.matrix {overflow: hidden}
+.heading {padding: 16px 20px; min-height: 68px}
+#count {font-size: 13px; color: var(--muted); margin-right: auto}
+.heading button, .heading select, .tabs button, .tabs select, #edit {min-height: 32px; font-size: 13px; padding: 4px 8px}
+.heading select {max-width: 144px}
+.scroll {overflow-x: auto}
 table {border-collapse: collapse; width: 100%; text-align: left; font-size: 14px}
-th, td {padding: 13px 12px; border-block: 1px solid #e7edef; white-space: nowrap}
-th {background: #f7f9fa; font-weight: 600; font-size: 13px; color: var(--muted)}
-td:first-child, th:first-child {padding-left: 22px; padding-right: 4px; width: 38px}
-td:nth-child(2) {white-space: normal; min-width: 165px}
-thead th:nth-child(2) {width: 60%}
+th, td {padding: 12px 8px; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: middle}
+th {font-size: 12px; color: var(--muted); background: var(--page); padding-block: 8px; font-weight: 500}
+td:first-child, th:first-child {padding-left: 20px; width: 44px}
+tbody td:nth-child(2) {white-space: normal; min-width: 144px}
+thead th:nth-child(2) {width: 100%}
 td:last-child, th:last-child {padding-right: 20px}
-td button {border: none; text-align: left; padding: 0; background: transparent}
-td button small {display: block; margin-top: 2px; overflow-wrap: anywhere}
-tbody tr:hover {background: #f7fafb}
-tr.selected {background: #eff9f6; box-shadow: inset 3px 0 var(--green)}
-td .status {padding: 4px 9px; font-size: 13px; color: var(--muted); white-space: nowrap}
-.passed, .status.passed, .passed:hover:not(:disabled) {background: var(--mint); color: var(--green)}
-.failed, .status.failed, .failed:hover:not(:disabled), .status.error {background: var(--rose); color: var(--red)}
+th:nth-child(n+3), tbody td:nth-child(n+3), tfoot td:not(:first-child) {text-align: right}
+td button {background: transparent; min-height: 32px; border: 0; padding: 0; text-align: left}
+td:nth-child(2) button {display: block; overflow-wrap: anywhere; width: 100%}
+td button small {display: block; font-size: 12px; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere}
+tbody tr:hover {background: #f8f9f9}
+td:nth-child(2) button:hover:not(:disabled) {background: transparent; color: var(--accent)}
+tr.selected, tr.selected:hover {background: var(--mint); box-shadow: inset 3px 0 var(--accent)}
+.status {display: inline-flex; gap: 4px; padding: 4px 8px; font-size: 13px; line-height: 20px;
+  color: var(--muted); white-space: nowrap}
+.status .icon {width: 16px}
 .status[aria-pressed=true] {outline: 1px solid currentColor}
-tfoot td {font-weight: 600; border-bottom: 0; font-size: 13px}
-aside {padding: 23px 26px 30px; border-left: 1px solid var(--line); overflow-wrap: anywhere}
-aside p, dialog p {font-size: 14px; color: var(--muted); margin-top: 6px}
-.tabs {margin-top: 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center}
-.tabs button[aria-pressed=true] {background: var(--ink); color: white; border-color: var(--ink)}
-.tabs select {margin-left: auto; padding: 6px}
-.check {display: flex; gap: 10px; padding: 5px 0; font-size: 14px}
-.check b {width: 20px; height: 20px; text-align: center; border-radius: 50%; flex-shrink: 0}
-.line {display: grid; grid-template-columns: 58px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid #edf1f2; font-size: 14px; white-space: pre-wrap}
-.line b {font-size: 13px; color: var(--muted)}
-.agent b {color: var(--green)}
-.tool code {font-size: 12px; background: #eff3f6; padding: 4px 7px; border-radius: 5px; width: fit-content}
-dialog {border: none; border-radius: 14px; width: min(500px, 94vw); padding: 25px; color: var(--ink)}
-dialog::backdrop {background: #142d3966}
-dialog label {display: block; margin-top: 14px}
-dialog input:not([type=checkbox]), dialog select, textarea {width: 100%; display: block; margin-top: 4px; color: var(--ink); font-weight: 400; font-size: 15px}
-dialog details {margin-top: 14px}
-dialog [hidden] {display: none}
-dialog summary {cursor: pointer; font-weight: 600; color: var(--green)}
-@media(max-width: 920px) {
-  .workbench {grid-template-columns: minmax(0,1fr)}
-  aside {border: 0; border-top: 1px solid var(--line)}
+.status.passed, .check.passed .icon, .line.agent .icon {color: var(--accent)}
+.status.failed, .status.error, .check.failed, .line.violation, p.failed, .regression {color: var(--fail)}
+.status.failed, .status.error, .status.failed:hover:not(:disabled), .status.error:hover:not(:disabled) {background: var(--rose)}
+.status:hover:not(:disabled) {background: #1823250a}
+tfoot td {font-size: 13px; font-weight: 500; background: #fafbfb}
+.outcomes {display: flex; gap: 2px; margin-top: 4px; max-width: 72px; margin-left: auto; overflow: hidden}
+.outcomes:has(span:nth-child(13)) {gap: 0}
+.outcomes:has(span:nth-child(13)) span {border-radius: 0}
+.outcomes span {height: 4px; flex: 1; background: #ba4137; border-radius: 4px}
+.outcomes .passed {background: var(--accent)}
+#cases .emptyCases {white-space: normal; padding: 40px 12px; text-align: center; color: var(--muted)}
+#cases .emptyCases button {margin: 8px auto 0; color: var(--accent)}
+
+/* Scenario evidence */
+#inspector {padding: 20px 24px 24px; overflow-wrap: anywhere; font-size: 14px; line-height: 22px; color: var(--text)}
+#inspector h2, #inspector h3 {color: var(--ink)}
+#inspector h2 {flex: 1 1 160px}
+#inspector p {margin-top: 8px}
+#inspector .description {color: var(--muted)}
+#inspector .regression, #inspector p.failed {background: var(--rose); padding: 8px 12px; border-radius: 8px; font-weight: 500}
+#edit {margin-left: auto}
+.tabs {margin-top: 16px; flex-wrap: wrap}
+.tabs button[aria-pressed=true] {color: white; background: var(--ink); border-color: var(--ink)}
+.tabs select {margin-left: auto}
+.check {display: flex; align-items: start; gap: 8px; padding: 4px 0}
+.check .icon {color: var(--muted); margin-top: 3px}
+.check.failed .icon {color: inherit}
+.turns {margin-top: 12px}
+.line {display: grid; align-items: start; grid-template-columns: 16px auto 1fr; gap: 8px;
+  position: relative; padding-bottom: 16px; white-space: pre-wrap}
+.line:not(:last-child)::before {content: ""; position: absolute; top: 22px; bottom: 0; left: 8px;
+  border-left: 1px solid var(--edge)}
+.line:last-child {padding-bottom: 0}
+.line .icon {color: var(--muted); margin-top: 3px}
+.line b {font-weight: 500; font-size: 13px; width: 48px; color: var(--muted)}
+.line code {font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--page); width: fit-content; max-width: 100%}
+.line > span:nth-child(2) {grid-column: 2 / -1}
+.line.violation code {background: var(--rose)}
+.line.violation .icon, .line.violation b {color: inherit}
+
+/* Editors */
+dialog {width: min(540px, 94vw); max-height: 92dvh; border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px; color: var(--ink); box-shadow: 0 12px 36px #0002}
+dialog::backdrop {background: #11191b66}
+dialog .bar {justify-content: space-between; align-items: start; flex-wrap: nowrap}
+dialog .bar h2 {font-size: 20px; line-height: 32px; overflow-wrap: anywhere}
+dialog [data-icon=close] {min-height: 32px; width: 32px; padding: 0; border: 0; color: var(--muted); flex: none}
+dialog p {font-size: 13px; line-height: 20px; color: var(--muted); margin-top: 8px}
+dialog p:empty {display: none}
+dialog label {display: block; margin-top: 16px; overflow-wrap: anywhere}
+dialog input:not([type=checkbox]), dialog textarea, dialog select {display: block; width: 100%; margin-top: 4px;
+  padding: 8px 12px; min-height: 40px; color: var(--ink); font-weight: 400}
+textarea {resize: vertical}
+dialog details {margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line)}
+dialog summary {color: var(--accent); font-size: 14px}
+dialog .primary {width: 100%; margin-top: 20px}
+.fields {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px}
+@media(prefers-reduced-motion:no-preference) {
+  button, select, a, tbody tr, #tree summary {transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease)}
+  #tree summary .icon {transition: transform 160ms var(--ease)}
+  dialog[open] {animation: enter 180ms var(--ease)}
+  @keyframes enter {from {opacity: 0; transform: translateY(4px)}}
+}
+@media(max-width: 1220px) {
+  .projects .workbench {grid-template-columns: minmax(0, 1fr)}
+  .wrap {padding-inline: 24px}
+}
+@media(max-width: 960px) {
+  .workbench {grid-template-columns: minmax(0, 1fr)}
+  .projects {display: block}
+  #library {height: auto; position: static; max-height: 60dvh; padding-inline: 24px}
+  #brand {min-height: 56px; padding: 0}
+  #library #switcher {display: flex; max-width: 60%; gap: 8px; color: white; font-size: 14px}
+  #switcher span {overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+  #library.expanded #switcher svg {transform: rotate(180deg)}
+  #library:not(.expanded) #navigation, #storage, .projects #suite {display: none}
+  .navTitle {padding-top: 8px}
+  header .bar {min-height: 56px; padding-block: 8px}
+  .projects #manage {margin-left: 0}
+  .projects #new {margin-left: auto}
+  .title {margin-block: 20px 16px}
+  .console, .workbench {margin-bottom: 16px}
   #controls {gap: 12px}
 }
-@media(max-width: 570px) {
-  #suite {order: 3; width: 100%; border: 0; margin: 0; padding: 0}
-  header .bar {padding: 14px 0}
-  .title {margin-top: 22px}
-  .heading, aside {padding: 16px}
-  td:first-child, th:first-child {padding-left: 12px}
-  th, td, td:last-child, th:last-child {padding: 10px 5px}
-  td:nth-child(2) {min-width: 110px}
-  td .status {padding: 4px}
+@media(max-width: 640px) {
+  .wrap, #library {padding-inline: 16px}
+  #controls, .heading, #inspector, dialog {padding: 16px}
+  #notice {padding-inline: 16px}
+  .heading {min-height: 56px; padding-block: 12px}
+  .heading h2 {font-size: 16px}
+  .workbench {gap: 16px}
+  #history {max-width: 100%}
+  td:first-child, th:first-child {padding-left: 12px; width: 36px}
+  td:last-child, th:last-child {padding-right: 12px}
+  td, th {padding-inline: 4px}
+  td:nth-child(2) {min-width: 120px}
+  .status {padding: 4px}
+  body:not(.projects) #suite {width: 100%; order: 3; padding: 0; margin: 0; border: none}
+}
+@media(max-width: 540px) {
   #targets {width: 100%}
-  #run {flex: 1}
-  #history {max-width: 100%; margin: 0}
+  #run {flex: 1; min-width: 0}
+  #history {margin: 0}
+  .fields {grid-template-columns: 1fr}
+  #manage, #new {padding-inline: 8px; font-size: 13px}
+  .line:has(b) {grid-template-columns: 16px 1fr; gap: 0 8px}
+  .line:has(b) > :last-child {grid-column: 2}
 }
