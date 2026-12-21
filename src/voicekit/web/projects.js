@@ -169,3 +169,98 @@ async function openWorkspace() {
   await init(current.name);
 }
 openWorkspace().catch(error => welcome("Unable to open workspace", error.message, "Reload", () => location.reload()));
+
+// Keep the exact selection in memory between review and save. Only the local agent receives a copy.
+const picker = $("scenarioFiles");
+const applyImport = $("applyImport");
+const importer = $("importer");
+let pendingImport;
+function resetImport() {
+  pendingImport = null;
+  $("importList").replaceChildren();
+  $("importError").textContent = $("importStatus").textContent = "";
+  applyImport.disabled = true;
+  applyImport.textContent = "Import scenarios";
+}
+$("import").onclick = () => {
+  $("importHint").textContent = `Choose YAML files to copy into ${suite.name}. Your agent settings and the original files stay unchanged.`;
+  importer.showModal();
+};
+$("closeImport").onclick = () => importer.close();
+importer.onclose = () => {
+  $("importForm").reset();
+  resetImport();
+};
+function updateImport() {
+  const count = pendingImport.add.length + pendingImport.replace.size;
+  applyImport.disabled = count === 0;
+  applyImport.textContent = count ? `Import ${count} scenario${count === 1 ? "" : "s"}` : "Import scenarios";
+}
+picker.onchange = async () => {
+  resetImport();
+  const chosen = Array.from(picker.files);
+  if (!chosen.length) return;
+  const batch = {files: [], add: [], replace: new Set()};
+  pendingImport = batch;
+  $("importStatus").textContent = "Checking files…";
+  try {
+    if (chosen.length > 100 || chosen.some(file => file.size > 262144)) {
+      throw new Error("Choose up to 100 files, each at most 256 KiB.");
+    }
+    for (const file of chosen) {
+      if (!/^[A-Za-z][A-Za-z0-9_-]{0,79}\.ya?ml$/.test(file.name)) {
+        throw new Error(`Invalid filename “${file.name}”. Use a name like greeting.yaml.`);
+      }
+      const content = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+      batch.files.push({filename: file.name, content});
+    }
+    if (pendingImport !== batch) return;
+    const review = await (await post(scoped("/api/scenarios/import"), {files: batch.files})).json();
+    if (pendingImport !== batch) return;
+    let changed = 0;
+    for (const [id, action] of Object.entries(review)) {
+      const row = node("div", null, "bar");
+      row.append(node("code", id + ".yaml"));
+      if (action === "changed") {
+        changed++;
+        const label = node("label");
+        label.append(checkbox("Replace " + id, false, checked => {
+          if (checked) batch.replace.add(id);
+          else batch.replace.delete(id);
+          updateImport();
+        }), " Replace local");
+        row.append(label);
+      } else {
+        if (action === "new") batch.add.push(id);
+        row.append(node("small", action === "new" ? "New" : "Unchanged"));
+      }
+      $("importList").append(row);
+    }
+    $("importStatus").textContent = changed ? "Select which local files to replace. Unchecked files stay as they are."
+      : batch.add.length ? "Ready to import" : "All scenarios are up to date";
+    updateImport();
+  } catch (error) {
+    if (pendingImport !== batch) return;
+    resetImport();
+    $("importError").textContent = error.message;
+  }
+};
+$("importForm").onsubmit = async event => {
+  event.preventDefault();
+  if (!pendingImport || applyImport.disabled) return;
+  const {files, add, replace} = pendingImport;
+  const first = add[0] || [...replace][0];
+  $("importList").inert = true;
+  importer.oncancel = e => e.preventDefault();
+  picker.disabled = $("closeImport").disabled = applyImport.disabled = true;
+  try {
+    await post(scoped("/api/scenarios/import"), {files, apply: true, replace: [...replace]});
+    location.search = agentQuery + "&scenario=" + encodeURIComponent(first);
+  } catch (error) {
+    $("importList").inert = false;
+    importer.oncancel = null;
+    picker.disabled = $("closeImport").disabled = false;
+    $("importError").textContent = error.message;
+    updateImport();
+  }
+};

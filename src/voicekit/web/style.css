@@ -157,6 +157,7 @@ tfoot td {font-size: 13px; font-weight: 500; background: #fafbfb}
 #inspector .description {color: var(--muted)}
 #inspector .regression, #inspector p.failed {background: var(--rose); padding: 8px 12px; border-radius: 8px; font-weight: 500}
 #edit {margin-left: auto}
+#exportScenario {min-height: 32px; width: 32px; padding: 0}
 .tabs {margin-top: 16px; flex-wrap: wrap}
 .tabs button[aria-pressed=true] {color: white; background: var(--ink); border-color: var(--ink)}
 .tabs select {margin-left: auto}
@@ -192,6 +193,11 @@ textarea {resize: vertical}
 dialog details {margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line)}
 dialog summary {color: var(--accent); font-size: 14px}
 dialog .primary {width: 100%; margin-top: 20px}
+#importList {max-height: 36vh; overflow: auto}
+#importList .bar {align-items: center; border-top: 1px solid var(--line); padding: 12px 0; margin: 0}
+#importList code, #importer p {overflow-wrap: anywhere}
+#importList label {margin: 0; font-size: 14px; white-space: nowrap}
+#importStatus {margin-block: 12px}
 .fields {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px}
 @media(prefers-reduced-motion:no-preference) {
   button, select, a, tbody tr, #tree summary {transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease)}
@@ -240,7 +246,13 @@ dialog .primary {width: 100%; margin-top: 20px}
   #run {flex: 1; min-width: 0}
   #history {margin: 0}
   .fields {grid-template-columns: 1fr}
-  #manage, #new {padding-inline: 8px; font-size: 13px}
+  #manage, #new, #import {padding-inline: 8px; font-size: 13px}
+  .projects #import {margin-left: auto}
+  .projects #new {margin-left: 0}
   .line:has(b) {grid-template-columns: 16px 1fr; gap: 0 8px}
   .line:has(b) > :last-child {grid-column: 2}
+}
+@media(max-width: 410px) {
+  .projects header .icon {display: none}
+  .projects header .bar {gap: 4px}
 }

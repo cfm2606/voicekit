@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import multiple scenario YAML files into an agent, review local changes before replacing
+  files, and download individual scenarios to share through Git.
 - Add `voicekit projects` to create and switch between local projects and agents, with separate
   settings, scenarios and run histories. Save changes directly in the project library.
 - Compare attempts by environment and see prohibited tool calls highlighted in the transcript.

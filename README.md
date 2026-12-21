@@ -66,7 +66,21 @@ voicekit validate --config ~/voicekit-projects/support/agents/inbound/voicekit.y
 voicekit doctor --config ~/voicekit-projects/support/agents/inbound/voicekit.yaml
 ```
 
-[Project setup and importing existing suites](docs/usage.md#projects-and-agents)
+### Share scenarios with your team
+
+Keep scenario YAML files in the application repository alongside the code they test. Each
+teammate keeps their agent profiles, credentials and run history local.
+
+1. Pull the latest changes in the application checkout.
+2. In VoiceKit Projects, open the local agent, click **Import**, and select one or more
+   files from a folder such as `tests/voicekit/inbound/scenarios/`.
+3. Review the filenames. VoiceKit skips unchanged files. Check **Replace local** for any
+   existing scenarios you want to update, then confirm the import.
+
+To share an edit, use **Download scenario YAML** beside **Edit scenario**. Save the file
+back to the checkout and review the Git diff before opening a pull request.
+
+[Project setup](docs/usage.md#projects-and-agents) · [Import behavior](docs/usage.md#import-scenario-files)
 
 ## Choose a provider
 

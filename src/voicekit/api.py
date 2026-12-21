@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .execution import Result, execute
-from .projects import NewAgent, Project, Projects, revision
+from .projects import NewAgent, Project, Projects, ScenarioImport, case_data, revision
 from .reports import Format, history, render
 from .suite import Case, Config, ReplayTarget, Selection, Suite
 
@@ -88,6 +88,11 @@ def workspace(
             with exclusive():
                 return {"scenario": library.save_case(selected(request), case, scenario)}
 
+        @app.post("/api/scenarios/import")
+        def import_scenarios(request: Request, batch: ScenarioImport):
+            with exclusive():
+                return library.import_scenarios(selected(request), batch)
+
         @app.post("/api/settings")
         def save_settings(request: Request, data: Config):
             with exclusive():
@@ -129,8 +134,9 @@ def workspace(
 
     @app.post("/api/export")
     def export(case: Case):
-        data = {"version": case.version, **case.model_dump(exclude_defaults=True)}
-        return Response(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), media_type="application/yaml")
+        return Response(
+            yaml.safe_dump(case_data(case), allow_unicode=True, sort_keys=False), media_type="application/yaml"
+        )
 
     @app.post("/api/config")
     def config(data: Config):

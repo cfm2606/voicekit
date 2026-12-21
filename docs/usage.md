@@ -70,6 +70,27 @@ Use `voicekit projects ~/another-library --port 8767` for a different folder or 
 `--live`, `--no-history` and `--redact` flags apply to the entire library. The web app still asks
 for confirmation before a network run.
 
+### Import scenario files
+
+Use **Import** in the project header to copy reviewed scenario definitions into the selected
+agent. You can import offline. The folder in your application checkout can contain just the
+scenarios, for example `tests/voicekit/inbound/scenarios/greeting.yaml`.
+
+- Select up to 100 UTF-8 files, each at most 256 KiB. Use `.yaml` or `.yml`, one scenario per
+  file, without YAML aliases. The filename stem becomes the scenario ID. Choose distinct
+  names even when files come from different folders. Imports save as `scenarios/<id>.yaml`.
+- VoiceKit checks all definitions and referenced local files before saving. Keep referenced
+  prompt and audio fixtures in the local agent folder. A malformed file stops the batch.
+  Run `voicekit validate --config path/to/voicekit.yaml --env stage` with your own profile name
+  to check compatibility with the target provider.
+- **New** files are added. **Unchanged** definitions keep their local formatting.
+  For a matching ID with different content, **Replace local** is opt-in per file.
+  Unselected local scenarios remain in place, including files removed from Git.
+- Imports are snapshots. Pull and reimport to pick up changes. Editing a copy in VoiceKit
+  leaves the checkout untouched. **Download scenario YAML** exports one saved definition,
+  including any scenario-level prompt path, dynamic variables and mock data. Review these
+  values before sharing. Comments and formatting can change.
+
 ## Configuration
 
 ```yaml
