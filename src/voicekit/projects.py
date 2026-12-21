@@ -1,15 +1,18 @@
 """Local project library. Each agent owns an ordinary, independently runnable suite."""
 
 import hashlib
+import json
 import re
 import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import yaml
+from pydantic import Field
 
 from .models import Model, Name, Text
-from .suite import Case, Config, ReplayTarget, Suite, Target, read_yaml
+from .suite import Case, Config, ReplayTarget, Suite, Target, parse_yaml, read_yaml
+from .yaml_loader import ScenarioLoader
 
 
 class Project(Model):
@@ -19,6 +22,29 @@ class Project(Model):
 class NewAgent(Project):
     profile: Name
     target: Target
+
+
+class ScenarioFile(Model):
+    filename: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,79}\.ya?ml$")
+    content: str = Field(max_length=262144)
+
+
+class ScenarioImport(Model):
+    files: list[ScenarioFile] = Field(min_length=1, max_length=100)
+    apply: bool = False
+    replace: list[Name] = []
+
+
+class ImportLoader(ScenarioLoader):
+    def compose_node(self, parent, index):
+        # Do not expand aliases from uploaded files into a potentially unbounded saved document.
+        if self.check_event(yaml.AliasEvent):
+            raise ValueError("YAML aliases are not supported in imports")
+        return super().compose_node(parent, index)
+
+
+def case_data(case: Case) -> dict:
+    return {"version": case.version, **case.model_dump(exclude_defaults=True)}
 
 
 def slug(name: str) -> str:
@@ -147,12 +173,42 @@ class Projects:
                 raise ValueError("Unknown scenario")
             key = scenario
         suite.check_case_files(case)
-        write_yaml(
-            suite.directory / f"{key}.yaml",
-            {"version": case.version, **case.model_dump(exclude_defaults=True)},
-            create=scenario is None,
-        )
+        write_yaml(suite.directory / f"{key}.yaml", case_data(case), create=scenario is None)
         return key
+
+    @staticmethod
+    def import_scenarios(suite: Suite, batch: ScenarioImport) -> dict[str, str]:
+        """Validate all files before writing. Never use an uploaded directory or change the agent config."""
+        cases: dict[str, Case] = {}
+        actions = {}
+        existing = {name.lower(): name for name in suite.cases}
+        seen: set[str] = set()
+        for file in batch.files:
+            key = file.filename.split(".")[0]
+            if key.lower() in seen or existing.get(key.lower(), key) != key:
+                raise ValueError(f"Conflicting filename: {file.filename}")
+            seen.add(key.lower())
+            case = parse_yaml(file.content, file.filename, Case, loader=ImportLoader)
+            try:
+                suite.check_case_files(case)
+            except ValueError:
+                raise ValueError(f"{file.filename}: check the agent's local prompt or audio file") from None
+            cases[key] = case
+            previous = suite.cases.get(key)
+            if previous is None:
+                actions[key] = "new"
+            elif json.dumps(case_data(previous), sort_keys=True) == json.dumps(case_data(case), sort_keys=True):
+                actions[key] = "unchanged"
+            else:
+                actions[key] = "changed"
+        if not set(batch.replace) <= {k for k, action in actions.items() if action == "changed"}:
+            raise ValueError("Review the changed scenarios again before replacing files")
+        if batch.apply:
+            for key, case in cases.items():
+                create = actions[key] == "new"
+                if create or key in batch.replace:
+                    write_yaml(suite.directory / f"{key}.yaml", case_data(case), create=create)
+        return actions
 
     @staticmethod
     def save_config(suite: Suite, config: Config):

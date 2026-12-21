@@ -155,14 +155,22 @@ class Selection(Model):
 
 def read_yaml(path: Path, schema):
     try:
-        raw = yaml.load(path.read_text(encoding="utf-8"), Loader=ScenarioLoader)
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        raise ValueError(f"Cannot read {path.name}: check path and UTF-8 encoding") from None
+    return parse_yaml(content, path.name, schema)
+
+
+def parse_yaml(content: str, filename: str, schema, *, loader=ScenarioLoader):
+    try:
+        raw = yaml.load(content, Loader=loader)
         return TypeAdapter(schema).validate_python(raw, strict=True)
     except ValidationError as exc:
         issue = exc.errors(include_input=False)[0]
         field = ".".join(map(str, issue["loc"])) or "scenario"
-        raise ValueError(f"{path.name}: {field}: {issue['msg']}") from None
-    except (OSError, ValueError, yaml.YAMLError):
-        raise ValueError(f"Cannot read {path.name}: check path, YAML syntax and duplicate keys") from None
+        raise ValueError(f"{filename}: {field}: {issue['msg']}") from None
+    except (ValueError, yaml.YAMLError, RecursionError, OverflowError):
+        raise ValueError(f"Cannot read {filename}: check YAML syntax and duplicate keys") from None
 
 
 class Suite:

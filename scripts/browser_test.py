@@ -134,3 +134,35 @@ with TemporaryDirectory() as directory, sync_playwright() as playwright:
         expect(page.locator("#notice")).to_contain_text("voicekit projects --live")
         expect(page.locator("#new")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+        # Import reviewed files into the selected agent and export one local edit for a pull request.
+        def upload(filename, name):
+            content = yaml.safe_dump({"name": name, "behavior": "Say hello", "expectations": ["Offers help"]})
+            return {"name": filename, "mimeType": "application/yaml", "buffer": content.encode()}
+
+        page.get_by_role("button", name="Import scenarios").click()
+        picker = page.locator("#scenarioFiles")
+        picker.set_input_files(upload("bad name.yaml", "Invalid"))
+        expect(page.locator("#importError")).to_contain_text("Invalid filename")
+        expect(page.locator("#applyImport")).to_be_disabled()
+        files = [upload("greeting.yaml", "Greet caller"), upload("hours.yaml", "Office hours")]
+        picker.set_input_files(files)
+        expect(page.locator("#applyImport")).to_have_text("Import 2 scenarios")
+        page.locator("#applyImport").click()
+        expect(page.locator("#cases tr")).to_have_count(3)
+        page.locator("#import").click()
+        picker.set_input_files(files)
+        expect(page.locator("#importStatus")).to_have_text("All scenarios are up to date")
+        expect(page.locator("#applyImport")).to_be_disabled()
+        picker.set_input_files(upload("greeting.yaml", "Welcome the caller"))
+        replace = page.get_by_role("checkbox", name="Replace greeting")
+        expect(replace).not_to_be_checked()
+        expect(page.locator("#applyImport")).to_be_disabled()
+        replace.check()
+        page.locator("#applyImport").click()
+        expect(page.locator("#inspector")).to_contain_text("Welcome the caller")
+        with page.expect_download() as exported:
+            page.get_by_role("button", name="Download scenario YAML").click()
+        assert exported.value.suggested_filename == "greeting.yaml"
+        assert yaml.safe_load(exported.value.path().read_text())["name"] == "Welcome the caller"
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

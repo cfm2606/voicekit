@@ -2,6 +2,8 @@
 
 const $ = id => document.getElementById(id);
 const paths = {
+  upload: "M10 13V2M6 6l4-4 4 4M3 12v5h14v-5",
+  download: "M10 2v11m-4-4 4 4 4-4M3 12v5h14v-5",
   plus: "M4 10h12M10 4v12",
   close: "M5 5l10 10M15 5 5 15",
   check: "m3 10 5 5 9-10",
@@ -98,7 +100,7 @@ function updateControls() {
   $("history").disabled = busy;
   $("failures").disabled = busy;
   $("tag").disabled = busy;
-  $("new").disabled = $("manage").disabled = busy;
+  $("new").disabled = $("manage").disabled = $("import").disabled = busy;
   $("library").inert = busy;
   if (!busy) {
     $("mode").replaceChildren(icon(suite.live ? "agent" : "offline"), suite.live ? "Live runs enabled" : "Offline");
@@ -207,6 +209,20 @@ function inspect() {
   edit.prepend(icon("edit"));
   edit.disabled = busy;
   heading.append(node("h2", scenario.name), edit);
+  if (agentQuery) {
+    const id = focusId;
+    const download = button("", async () => {
+      try {
+        const response = await post("/api/export", scenario);
+        save(id.split("/").pop() + ".yaml", await response.blob());
+      } catch (error) { notice(error.message, true); }
+    });
+    download.id = "exportScenario";
+    download.title = "Download scenario YAML";
+    download.setAttribute("aria-label", download.title);
+    download.append(icon("download"));
+    heading.append(download);
+  }
   pane.replaceChildren(heading);
   if (scenario.description) pane.append(node("p", scenario.description, "description"));
   if (!result) {
@@ -464,6 +480,7 @@ async function init(projectName) {
   $("suite").textContent = projectName || suite.name;
   if (Object.keys(suite.environments).length === 1) $("environmentLabel").textContent = "Environment";
   if (agentQuery) {
+    $("import").hidden = false;
     $("runnerTitle").textContent = suite.name;
     $("suite").prepend(icon("folder"));
     document.title = suite.name + " · " + projectName + " · VoiceKit";
